@@ -4,39 +4,26 @@
 
 @layer base {
   :root {
-    --background: 200 20% 95%; /* #F0F3F4 */
+    --background: 210 40% 98%; /* Soft cool grey background */
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 205 70% 40%; /* #1F71AD */
+    --primary: 221 83% 53%; /* Modern Blue */
     --primary-foreground: 210 40% 98%;
-    --secondary: 166 84% 55%; /* #2BEEBD vibrant aqua-green */
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 142 71% 45%; /* Professional Emerald */
+    --secondary-foreground: 210 40% 98%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 166 84% 90%;
+    --accent: 210 40% 96.1%;
     --accent-foreground: 222 47% 11%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 205 70% 40%;
+    --ring: 221 83% 53%;
     --radius: 0.75rem;
-    --chart-1: 205 70% 40%;
-    --chart-2: 166 84% 55%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 205 70% 40%;
-    --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 217.2 32.6% 17.5%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217.2 32.6% 17.5%;
-    --sidebar-ring: 205 70% 40%;
   }
 }
 
@@ -45,9 +32,17 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-body;
+    @apply bg-background text-foreground font-body antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-headline;
+    @apply font-headline tracking-tight;
   }
+}
+
+.glass-card {
+  @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
+}
+
+.gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary;
 }

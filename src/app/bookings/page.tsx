@@ -1,12 +1,12 @@
 "use client"
 
 import { Navbar } from '@/components/layout/Navbar'
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MOCK_BOOKINGS, MOCK_STATIONS } from '@/app/lib/mock-data'
-import { Calendar, Clock, MapPin, QrCode, Ticket, CheckCircle2, XCircle } from 'lucide-react'
+import { Calendar, Clock, MapPin, QrCode, Ticket, ExternalLink, ChevronRight } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useState, useEffect } from 'react'
 
@@ -18,13 +18,13 @@ export default function BookingsPage() {
     setMounted(true);
   }, []);
 
-  const getStatusColor = (status: string) => {
+  const getStatusConfig = (status: string) => {
     switch(status) {
-      case 'Upcoming': return 'bg-primary text-primary-foreground';
-      case 'Checked-in': return 'bg-secondary text-secondary-foreground';
-      case 'Completed': return 'bg-emerald-500 text-white';
-      case 'Cancelled': return 'bg-destructive text-destructive-foreground';
-      default: return 'bg-muted text-muted-foreground';
+      case 'Upcoming': return { color: 'bg-blue-500 text-white', label: 'Confirmed' };
+      case 'Checked-in': return { color: 'bg-secondary text-white', label: 'Active' };
+      case 'Completed': return { color: 'bg-slate-500 text-white', label: 'Finished' };
+      case 'Cancelled': return { color: 'bg-destructive text-white', label: 'Cancelled' };
+      default: return { color: 'bg-muted text-muted-foreground', label: status };
     }
   };
 
@@ -34,113 +34,167 @@ export default function BookingsPage() {
   });
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Navbar />
-      <main className="flex-1 container px-4 py-8 mx-auto max-w-4xl">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+      <main className="flex-1 container px-4 py-12 mx-auto max-w-5xl">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
           <div>
-            <h1 className="text-3xl font-bold font-headline text-primary">My Bookings</h1>
-            <p className="text-muted-foreground">Manage your refueling reservations</p>
+            <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">My Reservations</h1>
+            <p className="text-slate-500 mt-2 text-lg">Manage and track your energy booking history</p>
           </div>
-          <Button variant="outline" className="rounded-full">History</Button>
+          <Button variant="outline" className="rounded-xl font-bold border-slate-200">
+            Download Invoice Report
+          </Button>
         </div>
 
-        <Tabs defaultValue="active" onValueChange={setActiveTab}>
-          <TabsList className="grid w-full max-w-md grid-cols-2 mb-8">
-            <TabsTrigger value="active">Active Bookings</TabsTrigger>
-            <TabsTrigger value="past">Past History</TabsTrigger>
+        <Tabs defaultValue="active" onValueChange={setActiveTab} className="space-y-8">
+          <TabsList className="bg-slate-100 p-1.5 rounded-xl inline-flex w-auto border">
+            <TabsTrigger value="active" className="px-8 py-2 rounded-lg font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              Active <Badge variant="secondary" className="ml-2 scale-75">1</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="past" className="px-8 py-2 rounded-lg font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              History
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="space-y-4">
+          <TabsContent value={activeTab} className="space-y-6">
             {filteredBookings.length === 0 ? (
-              <div className="text-center py-20 bg-muted/30 rounded-2xl border-2 border-dashed">
-                <Ticket className="mx-auto h-12 w-12 text-muted-foreground/30 mb-4" />
-                <p className="text-muted-foreground">No bookings found in this category.</p>
+              <div className="text-center py-32 bg-white rounded-3xl border border-dashed border-slate-200 shadow-sm">
+                <div className="bg-slate-50 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Ticket className="h-10 w-10 text-slate-300" />
+                </div>
+                <h3 className="text-xl font-bold text-slate-900">No active bookings</h3>
+                <p className="text-slate-500 mt-1 mb-8">Ready to power up? Find a station nearby.</p>
+                <Button asChild size="lg" className="rounded-xl font-bold">
+                  <a href="/">Explore Stations</a>
+                </Button>
               </div>
             ) : (
               filteredBookings.map((booking) => {
                 const station = MOCK_STATIONS.find(s => s.id === booking.stationId);
                 const bookingDate = new Date(booking.dateTime);
+                const status = getStatusConfig(booking.status);
                 
                 return (
-                  <Card key={booking.id} className="overflow-hidden border-none shadow-md">
-                    <div className="md:flex">
-                      <div className="md:w-1/3 bg-muted relative h-48 md:h-auto overflow-hidden">
-                         <img 
-                          src={`https://picsum.photos/seed/${booking.stationId}/800/600`} 
-                          alt={station?.name}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute top-3 left-3">
-                          <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                  <Card key={booking.id} className="overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-all rounded-2xl bg-white group">
+                    <CardContent className="p-0">
+                      <div className="md:flex items-stretch">
+                        <div className="md:w-64 bg-slate-100 relative h-48 md:h-auto overflow-hidden">
+                          <img 
+                            src={`https://picsum.photos/seed/${booking.stationId}/800/600`} 
+                            alt={station?.name}
+                            data-ai-hint="ev charging"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute top-4 left-4">
+                            <Badge className={`${status.color} border-none font-bold px-3 py-1 shadow-sm`}>
+                              {status.label}
+                            </Badge>
+                          </div>
                         </div>
-                      </div>
-                      <CardContent className="md:w-2/3 p-6">
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <h3 className="text-xl font-bold font-headline mb-1">{station?.name}</h3>
-                            <div className="flex items-center text-sm text-muted-foreground gap-1">
-                              <MapPin className="h-3 w-3" />
-                              <span>{station?.location}</span>
+                        
+                        <div className="flex-1 p-8">
+                          <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-8">
+                            <div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <Badge variant="outline" className="rounded-full text-[10px] font-black uppercase tracking-widest border-slate-200 text-slate-400">
+                                  {booking.type} Unit
+                                </Badge>
+                                <span className="text-[10px] font-bold text-slate-300">ID: {booking.id}</span>
+                              </div>
+                              <h3 className="text-2xl font-bold font-headline text-slate-900">{station?.name}</h3>
+                              <div className="flex items-center text-sm text-slate-500 gap-1.5 mt-1">
+                                <MapPin className="h-4 w-4 text-primary" />
+                                <span>{station?.location}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="text-right flex flex-col items-end">
+                              <p className="text-2xl font-black text-slate-900 font-headline">${station?.price ? (station.price * 12).toFixed(2) : '0.00'}</p>
+                              <p className="text-xs font-bold text-slate-400 uppercase tracking-tighter">Estimated Total</p>
                             </div>
                           </div>
-                          <Badge variant="outline">{booking.type}</Badge>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-4 mb-6">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 text-primary" />
-                            <div className="text-sm">
-                              <p className="font-medium">{mounted ? bookingDate.toLocaleDateString() : 'Loading date...'}</p>
-                              <p className="text-xs text-muted-foreground">Date</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 mb-8">
+                            <div className="flex items-center gap-4">
+                              <div className="h-12 w-12 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100">
+                                <Calendar className="h-6 w-6 text-primary" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Appointment Date</p>
+                                <p className="font-bold text-slate-900">{mounted ? bookingDate.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric' }) : 'Loading...'}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <div className="h-12 w-12 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100">
+                                <Clock className="h-6 w-6 text-primary" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Time Slot</p>
+                                <p className="font-bold text-slate-900">{mounted ? bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) : 'Loading...'}</p>
+                              </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-primary" />
-                            <div className="text-sm">
-                              <p className="font-medium">{mounted ? bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Loading time...'}</p>
-                              <p className="text-xs text-muted-foreground">Time Slot</p>
-                            </div>
-                          </div>
-                        </div>
 
-                        <div className="flex flex-wrap gap-2 pt-4 border-t">
-                          {booking.status === 'Upcoming' && (
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button className="flex-1">
-                                  <QrCode className="mr-2 h-4 w-4" />
-                                  Show QR Code
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="sm:max-w-md">
-                                <DialogHeader>
-                                  <DialogTitle className="text-center font-headline">Your Booking Pass</DialogTitle>
-                                </DialogHeader>
-                                <div className="flex flex-col items-center py-6">
-                                  <div className="bg-white p-6 rounded-2xl shadow-inner mb-4 border-4 border-primary/10">
-                                    <div className="w-48 h-48 bg-slate-100 flex items-center justify-center border-2 border-dashed border-slate-300">
-                                      <div className="text-center px-4">
-                                        <QrCode className="h-24 w-24 mx-auto text-primary mb-2" />
-                                        <p className="text-[10px] font-mono font-bold break-all">{booking.qrCode}</p>
+                          <div className="flex flex-wrap items-center justify-between gap-4 pt-8 border-t border-slate-100">
+                            <div className="flex gap-2">
+                              {booking.status === 'Upcoming' && (
+                                <Dialog>
+                                  <DialogTrigger asChild>
+                                    <Button className="rounded-xl h-11 px-6 font-bold shadow-lg shadow-primary/10">
+                                      <QrCode className="mr-2 h-4 w-4" />
+                                      View Digital Pass
+                                    </Button>
+                                  </DialogTrigger>
+                                  <DialogContent className="sm:max-w-md rounded-3xl p-0 overflow-hidden border-none">
+                                    <div className="bg-primary p-8 text-center text-white">
+                                      <DialogHeader>
+                                        <DialogTitle className="text-2xl font-bold font-headline text-white text-center">Reservation Pass</DialogTitle>
+                                      </DialogHeader>
+                                      <p className="opacity-80 text-sm mt-1">Scan at the station entry point</p>
+                                    </div>
+                                    <div className="p-10 flex flex-col items-center bg-white">
+                                      <div className="bg-slate-50 p-6 rounded-3xl border-2 border-dashed border-slate-200 mb-8">
+                                        <div className="bg-white p-4 rounded-2xl shadow-inner">
+                                           <QrCode className="h-40 w-40 text-slate-900" />
+                                        </div>
+                                      </div>
+                                      <div className="text-center space-y-2">
+                                        <p className="font-black text-xl text-slate-900">{station?.name}</p>
+                                        <p className="text-slate-500 font-medium">
+                                          {mounted ? `${bookingDate.toLocaleDateString()} at ${bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '...'}
+                                        </p>
+                                        <div className="pt-4">
+                                          <Badge variant="outline" className="font-mono text-xs font-bold py-1 px-3 border-slate-200">
+                                            {booking.qrCode}
+                                          </Badge>
+                                        </div>
                                       </div>
                                     </div>
-                                  </div>
-                                  <div className="text-center">
-                                    <p className="font-bold text-lg">{station?.name}</p>
-                                    <p className="text-sm text-muted-foreground">
-                                      {mounted ? `${bookingDate.toLocaleDateString()} at ${bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Loading details...'}
-                                    </p>
-                                  </div>
-                                </div>
-                              </DialogContent>
-                            </Dialog>
-                          )}
-                          <Button variant="outline" className={booking.status === 'Upcoming' ? 'flex-1' : 'w-full'}>Details</Button>
-                          {booking.status === 'Upcoming' && <Button variant="ghost" className="text-destructive hover:bg-destructive/10">Cancel</Button>}
+                                    <div className="bg-slate-50 p-6 flex justify-center">
+                                      <Button variant="ghost" className="font-bold text-slate-500">Add to Wallet</Button>
+                                    </div>
+                                  </DialogContent>
+                                </Dialog>
+                              )}
+                              <Button variant="outline" className="rounded-xl h-11 px-6 font-bold border-slate-200">
+                                Details
+                              </Button>
+                            </div>
+                            <div className="flex gap-2">
+                               <Button variant="ghost" className="text-slate-400 hover:text-slate-600 font-bold h-11 px-4">
+                                 Need Help?
+                               </Button>
+                               {booking.status === 'Upcoming' && (
+                                 <Button variant="ghost" className="text-destructive hover:bg-destructive/5 font-bold h-11 px-4">
+                                   Cancel Booking
+                                 </Button>
+                               )}
+                            </div>
+                          </div>
                         </div>
-                      </CardContent>
-                    </div>
+                      </div>
+                    </CardContent>
                   </Card>
                 )
               })

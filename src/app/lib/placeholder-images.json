@@ -17,6 +17,12 @@
       "description": "Aerial view of a multi-energy fueling hub",
       "imageUrl": "https://picsum.photos/seed/hub1/800/600",
       "imageHint": "city station"
+    },
+    {
+      "id": "dashboard-preview",
+      "description": "Clean data dashboard preview",
+      "imageUrl": "https://picsum.photos/seed/dash1/800/600",
+      "imageHint": "data dashboard"
     }
   ]
 }

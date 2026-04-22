@@ -1,61 +1,79 @@
 "use client"
 
 import Link from 'next/link'
-import { Fuel, Car, User, LogOut, Menu } from 'lucide-react'
+import { Zap, User, LogOut, Menu, Bell } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
-  DropdownMenuTrigger 
+  DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
 import { useState } from 'react'
 
 export function Navbar() {
-  const [isLoggedIn] = useState(true); // Mock auth state
+  const [isLoggedIn] = useState(true);
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between px-4 mx-auto">
-        <Link href="/" className="flex items-center gap-2 font-headline text-xl font-bold text-primary">
-          <Fuel className="h-6 w-6 text-secondary" />
-          <span>ChargeConnect</span>
+    <nav className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b">
+      <div className="container flex h-20 items-center justify-between px-4 mx-auto">
+        <Link href="/" className="flex items-center gap-2.5 font-headline text-2xl font-bold text-slate-900 group">
+          <div className="bg-primary p-1.5 rounded-lg group-hover:rotate-12 transition-transform">
+            <Zap className="h-6 w-6 text-white" />
+          </div>
+          <span className="tracking-tight">ChargeConnect</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-6">
-          <Link href="/" className="text-sm font-medium hover:text-primary transition-colors">Stations</Link>
-          <Link href="/bookings" className="text-sm font-medium hover:text-primary transition-colors">My Bookings</Link>
+        <div className="hidden md:flex items-center gap-8">
+          <Link href="/" className="text-sm font-bold text-slate-600 hover:text-primary transition-colors">Stations</Link>
+          <Link href="/bookings" className="text-sm font-bold text-slate-600 hover:text-primary transition-colors">Reservations</Link>
+          <Link href="/owner/dashboard" className="text-sm font-bold text-slate-600 hover:text-primary transition-colors">Host a Station</Link>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           {isLoggedIn ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
-                  <User className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link href="/profile">Profile</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/bookings">My Bookings</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="text-destructive">
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Logout
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <>
+              <Button variant="ghost" size="icon" className="text-slate-500 hover:text-primary">
+                <Bell className="h-5 w-5" />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="rounded-full flex items-center gap-2 pl-2 pr-4 border hover:bg-slate-50">
+                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs border border-primary/20">
+                      JD
+                    </div>
+                    <span className="text-xs font-bold text-slate-700 hidden sm:inline">John Doe</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 p-2 rounded-xl">
+                  <div className="px-2 py-3 mb-1">
+                    <p className="text-sm font-bold">John Doe</p>
+                    <p className="text-xs text-slate-500">john.doe@example.com</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-medium cursor-pointer">
+                    <Link href="/profile">Profile Settings</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-medium cursor-pointer">
+                    <Link href="/bookings">My Reservations</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive rounded-lg py-2.5 font-medium cursor-pointer">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           ) : (
             <div className="flex gap-2">
-              <Button variant="ghost" asChild><Link href="/login">Login</Link></Button>
-              <Button asChild><Link href="/register">Join</Link></Button>
+              <Button variant="ghost" asChild className="font-bold"><Link href="/login">Sign In</Link></Button>
+              <Button asChild className="font-bold shadow-md"><Link href="/register">Get Started</Link></Button>
             </div>
           )}
           <Button variant="ghost" size="icon" className="md:hidden">
-            <Menu className="h-5 w-5" />
+            <Menu className="h-6 w-6" />
           </Button>
         </div>
       </div>
