@@ -1,0 +1,22 @@
+{
+  "placeholderImages": [
+    {
+      "id": "ev-station-1",
+      "description": "Modern electric vehicle charging station with sleek design",
+      "imageUrl": "https://picsum.photos/seed/ev1/800/600",
+      "imageHint": "ev charging"
+    },
+    {
+      "id": "cng-station-1",
+      "description": "Clean natural gas fueling point for vehicles",
+      "imageUrl": "https://picsum.photos/seed/cng1/800/600",
+      "imageHint": "gas station"
+    },
+    {
+      "id": "station-aerial",
+      "description": "Aerial view of a multi-energy fueling hub",
+      "imageUrl": "https://picsum.photos/seed/hub1/800/600",
+      "imageHint": "city station"
+    }
+  ]
+}
