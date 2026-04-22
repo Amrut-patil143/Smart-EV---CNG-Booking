@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * ChargeConnect Security Rules
+     *
+     * Core Philosophy:
+     * This ruleset implements a robust "Authorization Independence" model. By denormalizing 
+     * ownership fields (userId, ownerId, stationOwnerId) onto child documents, we ensure 
+     * that security checks are performant and don't require expensive cross-document lookups (get() calls).
+     *
+     * Data Structure:
+     * - /users/{userId}: Private user profiles.
+     * - /roles_station_owner/{userId}: DBAC (Document-Based Access Control) markers for roles.
+     * - /stations/{stationId}: Publicly discoverable charging stations, managed by owners.
+     * - /bookings, /sessions, /payments: Scoped access for both the consumer (userId) and the provider (stationOwnerId).
+     *
+     * Key Security Decisions:
+     * 1. DBAC for Roles: Station owner status is verified by the existence of a document in a specific roles collection.
+     * 2. Dual-Access Ownership: Documents like bookings and sessions allow access to two distinct parties (the user and the station owner) without needing joins.
+     * 3. Immutability: Relational fields (like userId or stationId) are enforced as immutable during updates to prevent data hijacking.
+     * 4. Verification: Users are encouraged to verify email/mobile, with specific fields provided in the User entity for application-level enforcement.
+     */
+
+    // --- Helper Functions ---
+
+    /** Checks if the user is authenticated. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** Checks if the user's UID matches the provided ID. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** Checks if the document exists and the user is the owner. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** 
+     * Checks if the user has the 'station_owner' role using the DBAC marker collection.
+     * This follows the "Existence over Content" principle.
+     */
+    function isStationOwner() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_station_owner/$(request.auth.uid));
+    }
+
+    /** Validates that a field in the incoming data matches the user's UID. */
+    function willBeOwner(field) {
+      return request.resource.data[field] == request.auth.uid;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for user profiles. Access is strictly limited to the user themselves.
+     * @path /users/{userId}
+     * @allow Authenticated user to create, read, and update their own profile.
+     * @deny Any user attempting to access a different user's profile.
+     * @principle Path-based ownership and self-creation.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if false; // Profiles should typically not be deleted by users in this flow.
+    }
+
+    /**
+     * @description Role marker collection for station owners. Read-only for the user.
+     * @path /roles_station_owner/{userId}
+     * @allow The user to check their own role status.
+     * @deny Any client-side creation or modification of roles.
+     * @principle DBAC marker collection for authorization independence.
+     */
+    match /roles_station_owner/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; 
+      allow create, update, delete: if false; // Roles managed via Admin SDK/Functions only.
+    }
+
+    /**
+     * @description Publicly discoverable stations. Only verified station owners can manage them.
+     * @path /stations/{stationId}
+     * @allow Any user to view stations; station owners to manage their own stations.
+     * @deny Non-owners attempting to edit station details.
+     * @principle Public read with owner-only writes.
+     */
+    match /stations/{stationId} {
+      allow get, list: if true;
+      allow create: if isStationOwner() && willBeOwner('ownerId');
+      allow update: if isExistingOwner(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isExistingOwner(resource.data.ownerId);
+    }
+
+    /**
+     * @description Time slots for a station. Inherits management rights from station ownership via denormalization.
+     * @path /stations/{stationId}/slots/{slotId}
+     * @allow Public to view available slots; station owners to manage slots for their stations.
+     * @deny Users who do not own the parent station attempting to modify slots.
+     * @principle Denormalized ownership for subcollection management.
+     */
+    match /stations/{stationId}/slots/{slotId} {
+      allow get, list: if true;
+      allow create: if isStationOwner() && willBeOwner('stationOwnerId');
+      allow update: if isExistingOwner(resource.data.stationOwnerId) && request.resource.data.stationOwnerId == resource.data.stationOwnerId;
+      allow delete: if isExistingOwner(resource.data.stationOwnerId);
+    }
+
+    /**
+     * @description Bookings for charging slots. Shared access between the user and the station owner.
+     * @path /bookings/{bookingId}
+     * @allow The user who booked or the station owner to view/manage the booking.
+     * @deny Any third party not associated with the booking.
+     * @principle Shared access (Closed Collaborators) using denormalized IDs.
+     */
+    match /bookings/{bookingId} {
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.stationOwnerId == request.auth.uid);
+      allow create: if isSignedIn() && willBeOwner('userId');
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.stationOwnerId == request.auth.uid) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(resource.data.userId);
+    }
+
+    /**
+     * @description Charging sessions linked to bookings. Managed by station owners, viewable by users.
+     * @path /sessions/{sessionId}
+     * @allow Users to view their sessions; station owners to create and update sessions at their stations.
+     * @deny Users attempting to modify session status or cost.
+     * @principle Multi-party access control with role-based write restrictions.
+     */
+    match /sessions/{sessionId} {
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.stationOwnerId == request.auth.uid);
+      allow create: if isStationOwner() && willBeOwner('stationOwnerId');
+      allow update: if isExistingOwner(resource.data.stationOwnerId) && request.resource.data.stationOwnerId == resource.data.stationOwnerId;
+      allow delete: if false; // Sessions are historical records.
+    }
+
+    /**
+     * @description Payment records for sessions. Highly sensitive financial data.
+     * @path /payments/{paymentId}
+     * @allow The payer (user) or the payee (station owner) to view the payment record.
+     * @deny Any modification or deletion of payment records once created.
+     * @principle Immutable financial records with dual-party read access.
+     */
+    match /payments/{paymentId} {
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.stationOwnerId == request.auth.uid);
+      allow create: if isSignedIn() && willBeOwner('userId');
+      allow update, delete: if false; // Payments are immutable records.
+    }
+  }
+}

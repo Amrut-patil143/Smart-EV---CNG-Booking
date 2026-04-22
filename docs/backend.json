@@ -1,0 +1,473 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the ChargeConnect system, either a regular customer or a station owner.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name or display name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address, used for login and notifications.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user within the system, defining their access permissions. (Roles: user, station_owner)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isEmailVerified": {
+          "type": "boolean",
+          "description": "Indicates whether the user's email address has been verified.",
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "emailVerificationToken": {
+          "type": "string",
+          "description": "A temporary token used to verify the user's email address upon registration. This field is null after verification or expiration."
+        },
+        "emailVerificationTokenExpiresAt": {
+          "type": "string",
+          "description": "The timestamp indicating when the email verification token expires.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "role",
+        "isEmailVerified"
+      ]
+    },
+    "Station": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Station",
+      "type": "object",
+      "description": "Represents an EV or CNG charging/fueling station owned by a station owner.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Station entity."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Reference to the User who owns this station. (Relationship: User 1:N Station)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the charging/fueling station."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "The geographical latitude of the station's location."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "The geographical longitude of the station's location."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of services offered by the station (EV, CNG, or both).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "The total number of charging points or fuel pumps available at the station."
+        },
+        "price": {
+          "type": "number",
+          "description": "The base price per unit (e.g., per kWh for EV, per kg for CNG, or per slot duration) at the station."
+        },
+        "status": {
+          "type": "string",
+          "description": "The operational status of the station (e.g., active, maintenance).",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "latitude",
+        "longitude",
+        "type",
+        "totalPoints",
+        "price",
+        "status"
+      ]
+    },
+    "Slot": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Slot",
+      "type": "object",
+      "description": "Represents an available time slot for booking at a specific station.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Slot entity."
+        },
+        "stationId": {
+          "type": "string",
+          "description": "Reference to the Station this slot belongs to. (Relationship: Station 1:N Slot)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The start date and time of the booking slot.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The end date and time of the booking slot.",
+          "format": "date-time"
+        },
+        "capacity": {
+          "type": "number",
+          "description": "The maximum number of concurrent bookings allowed for this specific slot."
+        },
+        "isBlocked": {
+          "type": "boolean",
+          "description": "Indicates if the slot is intentionally blocked, e.g., for maintenance or special events.",
+          "items": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "stationId",
+        "startTime",
+        "endTime",
+        "capacity",
+        "isBlocked"
+      ]
+    },
+    "Booking": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Booking",
+      "type": "object",
+      "description": "Represents a user's reservation for a specific time slot at a station.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Booking entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who made the booking. (Relationship: User 1:N Booking)"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "Reference to the Station where the booking is made. (Relationship: Station 1:N Booking)"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "Reference to the Slot that was booked. (Relationship: Slot 1:N Booking)"
+        },
+        "uniqueBookingId": {
+          "type": "string",
+          "description": "A human-readable unique identifier for the booking, distinct from the primary key."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the booking (e.g., upcoming, checked-in, completed).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "qrCodeData": {
+          "type": "string",
+          "description": "The data string encoded within the QR code generated for this booking, used for verification."
+        },
+        "checkInTime": {
+          "type": "string",
+          "description": "The actual date and time when the user checked into the station.",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp when the booking was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The timestamp when the booking was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "stationId",
+        "slotId",
+        "uniqueBookingId",
+        "status",
+        "qrCodeData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Session": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Session",
+      "type": "object",
+      "description": "Represents an active or completed charging/fueling session at a station.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Session entity."
+        },
+        "bookingId": {
+          "type": "string",
+          "description": "Reference to the Booking associated with this session. (Relationship: Booking 1:N Session)"
+        },
+        "chargerPumpIdentifier": {
+          "type": "string",
+          "description": "An identifier for the specific charger or pump used during the session (e.g., 'Charger A', 'Pump 3')."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The date and time when the session officially started.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The date and time when the session officially ended. This is null for active sessions.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the session (e.g., started, completed, cancelled).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cost": {
+          "type": "number",
+          "description": "The final calculated cost of the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp when the session record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The timestamp when the session record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "chargerPumpIdentifier",
+        "startTime",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Payment",
+      "type": "object",
+      "description": "Represents a financial transaction for a booking or session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Payment entity."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Reference to the Session this payment is for. (Relationship: Session 1:N Payment)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The total amount of the payment."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency of the payment (e.g., USD, INR)."
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the payment (e.g., pending, paid, failed, refunded).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "The method used for the payment (e.g., credit_card, UPI, cash)."
+        },
+        "transactionId": {
+          "type": "string",
+          "description": "The unique transaction ID provided by the payment gateway or system."
+        },
+        "paymentDate": {
+          "type": "string",
+          "description": "The date and time when the payment was processed.",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp when the payment record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The timestamp when the payment record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "amount",
+        "currency",
+        "status",
+        "paymentMethod",
+        "transactionId",
+        "paymentDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores individual user profiles, including authentication-related metadata and verification status. This is a path-based private collection, accessible only by the authenticated user whose `uid` matches `userId` in the path. Includes `isEmailVerified` field for access control after signup."
+        }
+      },
+      {
+        "path": "/roles_station_owner/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A marker collection to establish a user's role as a 'station_owner'. The existence of a document at this path grants the `station_owner` role, adhering to the DBAC principle of 'Existence over Content' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user who holds the 'station_owner' role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/stations/{stationId}",
+        "definition": {
+          "entityName": "Station",
+          "schema": {
+            "$ref": "#/backend/entities/Station"
+          },
+          "description": "A collection for all EV/CNG charging stations. Stations can be publicly discoverable if their 'status' is 'active'. Only the `ownerId` (station owner) specified in the document can manage (create, update, delete) the station. Includes `ownerId` for owner authorization.",
+          "params": [
+            {
+              "name": "stationId",
+              "description": "The unique ID of the charging/fueling station."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/stations/{stationId}/slots/{slotId}",
+        "definition": {
+          "entityName": "Slot",
+          "schema": {
+            "$ref": "#/backend/entities/Slot"
+          },
+          "description": "Subcollection storing available time slots for a specific station. Includes `stationOwnerId` denormalized from the parent Station for authorization independence, enabling direct rule checks without `get()`. Only the station owner can manage slots; public users can view them for active stations.",
+          "params": [
+            {
+              "name": "stationId",
+              "description": "The unique ID of the parent station."
+            },
+            {
+              "name": "slotId",
+              "description": "The unique ID of the booking slot."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/bookings/{bookingId}",
+        "definition": {
+          "entityName": "Booking",
+          "schema": {
+            "$ref": "#/backend/entities/Booking"
+          },
+          "description": "Central collection for all user bookings. Includes `userId` (the booking creator) and `stationOwnerId` (the owner of the station associated with the booking) denormalized for authorization independence. Users can read/manage their own bookings, and station owners can read/manage bookings for their stations.",
+          "params": [
+            {
+              "name": "bookingId",
+              "description": "The unique ID of the booking."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/sessions/{sessionId}",
+        "definition": {
+          "entityName": "Session",
+          "schema": {
+            "$ref": "#/backend/entities/Session"
+          },
+          "description": "Central collection for all charging/fueling sessions. Includes `userId` and `stationOwnerId` denormalized from the associated Booking and Station for authorization independence. Station owners manage sessions, and users can view their own sessions.",
+          "params": [
+            {
+              "name": "sessionId",
+              "description": "The unique ID of the charging/fueling session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/payments/{paymentId}",
+        "definition": {
+          "entityName": "Payment",
+          "schema": {
+            "$ref": "#/backend/entities/Payment"
+          },
+          "description": "Central collection for all payment transactions. Includes `userId` and `stationOwnerId` denormalized from the associated Session and Booking for authorization independence. Users can view their own payments, and station owners can view payments for their stations.",
+          "params": [
+            {
+              "name": "paymentId",
+              "description": "The unique ID of the payment transaction."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed following the CORE DESIGN PRINCIPLES and DESIGN STRATEGY MANDATES to ensure a secure, scalable, and debuggable system for ChargeConnect. The primary focus is on Authorization Independence, eliminating the need for `get()` calls in security rules, and supporting Query-Able Paths (QAPs).\n\n**Authorization Independence via Denormalization:**\nTo achieve Authorization Independence (Mandate A), critical authorization context is denormalized directly into the relevant documents:\n\n1.  **Station Ownership:** The `ownerId` from the `User` entity is stored directly in the `/stations/{stationId}` documents. This allows station owners to manage their stations using a simple rule like `request.auth.uid == resource.data.ownerId`.\n2.  **Slot Ownership:** `Slots` belong to a `Station`. To avoid a `get()` call to the parent `Station`, the `stationOwnerId` (which is the `ownerId` of the associated Station) is denormalized into each `/stations/{stationId}/slots/{slotId}` document. This ensures that a station owner can manage their slots with `request.auth.uid == resource.data.stationOwnerId`.\n3.  **Booking Ownership:** `Bookings` involve a `User` and a `Station`. For authorization, both the `userId` (the booking creator) and the `stationOwnerId` (the owner of the station where the booking is made) are denormalized into each `/bookings/{bookingId}` document. This enables users to manage their bookings (`request.auth.uid == resource.data.userId`) and station owners to manage bookings for their stations (`request.auth.uid == resource.data.stationOwnerId`) without cross-document `get()` calls.\n4.  **Session & Payment Ownership:** `Sessions` are linked to `Bookings`, and `Payments` to `Sessions`. To maintain authorization independence, the `userId` and `stationOwnerId` are denormalized all the way down to `Session` and `Payment` documents. This allows users to view their session/payment history and station owners to manage/view sessions/payments for their stations using local document data.\n\n**Structural Segregation for QAPs:**\nStructural Segregation (Mandate B) is applied to ensure that all documents within a collection share a homogeneous security posture, facilitating QAPs (Mandate QAPs).\n\n*   **User Profiles (`/users/{userId}`):** These are strictly path-based private, accessible only by the `request.auth.uid` matching `{userId}`. This makes listing specific user profiles secure and straightforward for the authenticated user.\n*   **Role Management (`/roles_station_owner/{userId}`):** A dedicated collection based on 'Existence over Content' (Mandate C) is used for global roles. The mere existence of a document at `/roles_station_owner/{request.auth.uid}` indicates the user's role as a station owner, enabling efficient and secure role checks without inspecting the `User` document's `role` field directly.\n*   **Public/Owned Stations (`/stations/{stationId}`):** Stations can be publicly listed (e.g., `where('status', '==', 'active')`) while still being securely managed only by their `ownerId`. This segregation, combined with the `status` field, allows robust QAPs for public discovery and owner-specific dashboards.\n*   **Nested Slots (`/stations/{stationId}/slots/{slotId}`):** Slots are nested under stations. This provides a clear hierarchy and allows station owners to query for slots belonging to their specific station. Public users can list slots for an active station.\n*   **Centralized Bookings, Sessions, Payments (`/bookings/{bookingId}`, `/sessions/{sessionId}`, `/payments/{paymentId}`):** These collections are designed to be globally queryable by either `userId` or `stationOwnerId`. This allows users to fetch all their bookings/sessions/payments (`where('userId', '==', request.auth.uid)`) and station owners to fetch all bookings/sessions/payments relevant to their stations (`where('stationOwnerId', '==', request.auth.uid)`). The denormalized `userId` and `stationOwnerId` fields ensure these queries are secure and efficient, without exposing other users' or stations' data.\n\nThis architecture minimizes rule complexity, enhances debuggability, and provides a clear separation of concerns, fulfilling the project's security and scalability requirements."
+  }
+}
