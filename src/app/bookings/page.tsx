@@ -8,9 +8,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MOCK_BOOKINGS, MOCK_STATIONS } from '@/app/lib/mock-data'
 import { Calendar, Clock, MapPin, QrCode, Ticket, CheckCircle2, XCircle } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function BookingsPage() {
+  const [mounted, setMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState('active');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const getStatusColor = (status: string) => {
     switch(status) {
       case 'Upcoming': return 'bg-primary text-primary-foreground';
@@ -20,8 +27,6 @@ export default function BookingsPage() {
       default: return 'bg-muted text-muted-foreground';
     }
   };
-
-  const [activeTab, setActiveTab] = useState('active');
 
   const filteredBookings = MOCK_BOOKINGS.filter(b => {
     if (activeTab === 'active') return ['Upcoming', 'Checked-in', 'In Progress'].includes(b.status);
@@ -86,14 +91,14 @@ export default function BookingsPage() {
                           <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-primary" />
                             <div className="text-sm">
-                              <p className="font-medium">{bookingDate.toLocaleDateString()}</p>
+                              <p className="font-medium">{mounted ? bookingDate.toLocaleDateString() : 'Loading date...'}</p>
                               <p className="text-xs text-muted-foreground">Date</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock className="h-4 w-4 text-primary" />
                             <div className="text-sm">
-                              <p className="font-medium">{bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                              <p className="font-medium">{mounted ? bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Loading time...'}</p>
                               <p className="text-xs text-muted-foreground">Time Slot</p>
                             </div>
                           </div>
@@ -115,7 +120,6 @@ export default function BookingsPage() {
                                 <div className="flex flex-col items-center py-6">
                                   <div className="bg-white p-6 rounded-2xl shadow-inner mb-4 border-4 border-primary/10">
                                     <div className="w-48 h-48 bg-slate-100 flex items-center justify-center border-2 border-dashed border-slate-300">
-                                      {/* This would be the actual generated QR Code */}
                                       <div className="text-center px-4">
                                         <QrCode className="h-24 w-24 mx-auto text-primary mb-2" />
                                         <p className="text-[10px] font-mono font-bold break-all">{booking.qrCode}</p>
@@ -124,7 +128,9 @@ export default function BookingsPage() {
                                   </div>
                                   <div className="text-center">
                                     <p className="font-bold text-lg">{station?.name}</p>
-                                    <p className="text-sm text-muted-foreground">{bookingDate.toLocaleDateString()} at {bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      {mounted ? `${bookingDate.toLocaleDateString()} at ${bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Loading details...'}
+                                    </p>
                                   </div>
                                 </div>
                               </DialogContent>

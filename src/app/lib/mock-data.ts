@@ -69,7 +69,7 @@ export const MOCK_BOOKINGS: Booking[] = [
     slotId: 'slot-1',
     status: 'Upcoming',
     qrCode: 'CC-BK101-XYZ',
-    dateTime: new Date(Date.now() + 86400000).toISOString(),
+    dateTime: '2025-07-01T10:00:00Z',
     type: 'EV'
   },
   {
@@ -79,7 +79,7 @@ export const MOCK_BOOKINGS: Booking[] = [
     slotId: 'slot-2',
     status: 'Completed',
     qrCode: 'CC-BK102-ABC',
-    dateTime: new Date(Date.now() - 86400000).toISOString(),
+    dateTime: '2025-06-25T14:30:00Z',
     type: 'CNG'
   }
 ];
@@ -90,7 +90,7 @@ export const MOCK_SESSIONS = [
     bookingId: 'bk-103',
     userName: 'John Doe',
     point: 'Charger #4',
-    startTime: new Date(Date.now() - 1200000).toISOString(),
+    startTime: '2025-06-25T14:10:00Z',
     status: 'Running'
   }
 ];

@@ -14,10 +14,15 @@ import {
 } from '@/components/ui/table'
 import { Search, Filter, MoreVertical, Calendar } from 'lucide-react'
 import { MOCK_BOOKINGS } from '@/app/lib/mock-data'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function OwnerBookingsPage() {
+  const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState('All');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -83,8 +88,8 @@ export default function OwnerBookingsPage() {
                   <TableCell>EcoCharge Central</TableCell>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="text-sm">{new Date(booking.dateTime).toLocaleDateString()}</span>
-                      <span className="text-xs text-muted-foreground">{new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                      <span className="text-sm">{mounted ? new Date(booking.dateTime).toLocaleDateString() : '...'}</span>
+                      <span className="text-xs text-muted-foreground">{mounted ? new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}</span>
                     </div>
                   </TableCell>
                   <TableCell>

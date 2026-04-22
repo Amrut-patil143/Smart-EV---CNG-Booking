@@ -9,7 +9,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { MOCK_STATIONS } from '@/app/lib/mock-data'
 import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
 
@@ -19,9 +19,15 @@ export default function StationDetailsPage() {
   const { toast } = useToast();
   const station = MOCK_STATIONS.find(s => s.id === id);
   
-  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [date, setDate] = useState<Date | undefined>(undefined);
   const [slot, setSlot] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setDate(new Date());
+  }, []);
 
   if (!station) return <div>Station not found</div>;
 
@@ -48,6 +54,16 @@ export default function StationDetailsPage() {
   };
 
   const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"];
+
+  // Helper for disabling dates in the past - ensure it uses a consistent reference point
+  const isDateDisabled = (day: Date) => {
+    if (!mounted) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const sevenDaysFromNow = new Date(today);
+    sevenDaysFromNow.setDate(today.getDate() + 7);
+    return day < today || day > sevenDaysFromNow;
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -140,7 +156,7 @@ export default function StationDetailsPage() {
                       selected={date}
                       onSelect={setDate}
                       className="rounded-md"
-                      disabled={(date) => date < new Date() || date > new Date(Date.now() + 7 * 86400000)}
+                      disabled={isDateDisabled}
                     />
                   </div>
                 </div>
@@ -170,7 +186,7 @@ export default function StationDetailsPage() {
                   <Button 
                     className="w-full h-12 text-lg font-bold" 
                     onClick={handleBooking}
-                    disabled={loading}
+                    disabled={loading || !mounted}
                   >
                     {loading ? "Confirming..." : "Book Now"}
                   </Button>
