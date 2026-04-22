@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Button } from '@/components/ui/button'
@@ -5,29 +6,121 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Zap, ArrowRight, Github, User, Store } from 'lucide-react'
+import { Zap, ArrowRight, Github, User, Store, Mail } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAuth, useFirestore } from '@/firebase'
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth'
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { useToast } from '@/hooks/use-toast'
 
 export default function RegisterPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const db = useFirestore();
+  const { toast } = useToast();
+  
   const [role, setRole] = useState<'user' | 'owner'>('user');
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [isVerificationSent, setIsVerificationSent] = useState(false);
 
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    // Simulate registration
-    setTimeout(() => {
-      setLoading(false);
-      if (role === 'owner') {
-        router.push('/owner/dashboard');
-      } else {
-        router.push('/');
-      }
-    }, 1500);
+  const [formData, setFormData] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+  });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({ ...prev, [e.target.id]: e.target.value }));
   };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auth || !db) return;
+    
+    setLoading(true);
+    try {
+      // 1. Create User in Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      const user = userCredential.user;
+
+      // 2. Update display name
+      await updateProfile(user, {
+        displayName: `${formData.firstName} ${formData.lastName}`,
+      });
+
+      // 3. Send Verification Email
+      await sendEmailVerification(user);
+      setIsVerificationSent(true);
+
+      // 4. Create User Profile in Firestore
+      await setDoc(doc(db, 'users', user.uid), {
+        id: user.uid,
+        email: formData.email,
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        role: role === 'owner' ? 'station_owner' : 'user',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      // 5. If owner, add to roles collection for DBAC
+      if (role === 'owner') {
+        await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
+          uid: user.uid,
+          assignedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(doc(db, 'user_roles_drivers', user.uid), {
+          uid: user.uid,
+          assignedAt: serverTimestamp(),
+        });
+      }
+
+      toast({
+        title: "Account Created",
+        description: "Please check your email to verify your account before logging in.",
+      });
+
+    } catch (error: any) {
+      console.error(error);
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: error.message || "Something went wrong. Please try again.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!mounted) return null;
+
+  if (isVerificationSent) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <Card className="w-full max-w-md text-center p-8 rounded-3xl shadow-2xl">
+          <div className="bg-primary/10 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-6 text-primary">
+            <Mail className="h-10 w-10" />
+          </div>
+          <CardTitle className="text-3xl font-bold font-headline mb-4">Verify Your Email</CardTitle>
+          <CardDescription className="text-lg mb-8">
+            We've sent a verification link to <strong>{formData.email}</strong>. Please click the link to activate your account.
+          </CardDescription>
+          <Button asChild className="w-full h-12 rounded-xl font-bold">
+            <Link href="/login">Return to Login</Link>
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -59,7 +152,11 @@ export default function RegisterPage() {
             <div className="flex -space-x-3 mb-4">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-10 w-10 rounded-full border-2 border-slate-900 overflow-hidden bg-slate-700">
-                  <img src={`https://picsum.photos/seed/user-${i}/100/100`} alt="user" />
+                  <img 
+                    src={`https://picsum.photos/seed/user-${i}/100/100`} 
+                    alt="user" 
+                    data-ai-hint="user avatar"
+                  />
                 </div>
               ))}
               <div className="h-10 w-10 rounded-full border-2 border-slate-900 bg-primary flex items-center justify-center text-[10px] font-bold">
@@ -81,6 +178,7 @@ export default function RegisterPage() {
             <button 
               className={`flex items-center justify-center gap-2 py-3 text-sm font-bold rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-md text-primary' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setRole('user')}
+              suppressHydrationWarning
             >
               <User className="h-4 w-4" />
               Driver
@@ -88,6 +186,7 @@ export default function RegisterPage() {
             <button 
               className={`flex items-center justify-center gap-2 py-3 text-sm font-bold rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-md text-primary' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setRole('owner')}
+              suppressHydrationWarning
             >
               <Store className="h-4 w-4" />
               Station Owner
@@ -98,29 +197,63 @@ export default function RegisterPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First Name</Label>
-                <Input id="firstName" placeholder="John" required className="h-11 rounded-xl" />
+                <Input 
+                  id="firstName" 
+                  placeholder="John" 
+                  required 
+                  className="h-11 rounded-xl"
+                  value={formData.firstName}
+                  onChange={handleInputChange}
+                  suppressHydrationWarning
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="lastName">Last Name</Label>
-                <Input id="lastName" placeholder="Doe" required className="h-11 rounded-xl" />
+                <Input 
+                  id="lastName" 
+                  placeholder="Doe" 
+                  required 
+                  className="h-11 rounded-xl"
+                  value={formData.lastName}
+                  onChange={handleInputChange}
+                  suppressHydrationWarning
+                />
               </div>
             </div>
             
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" placeholder="john@example.com" required className="h-11 rounded-xl" />
+              <Input 
+                id="email" 
+                type="email" 
+                placeholder="john@example.com" 
+                required 
+                className="h-11 rounded-xl"
+                value={formData.email}
+                onChange={handleInputChange}
+                suppressHydrationWarning
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" placeholder="••••••••" required className="h-11 rounded-xl" />
-              <p className="text-[10px] text-slate-400">Must be at least 8 characters with one special symbol.</p>
+              <Input 
+                id="password" 
+                type="password" 
+                placeholder="••••••••" 
+                required 
+                className="h-11 rounded-xl"
+                value={formData.password}
+                onChange={handleInputChange}
+                suppressHydrationWarning
+              />
+              <p className="text-[10px] text-slate-400">Must be at least 8 characters.</p>
             </div>
 
             <div className="flex items-start space-x-2 pt-2">
-              <Checkbox id="terms" required className="mt-1" />
+              <Checkbox id="terms" required className="mt-1" suppressHydrationWarning />
               <Label htmlFor="terms" className="text-xs leading-relaxed text-slate-500 font-normal">
-                I agree to the <Link href="/" className="text-primary hover:underline font-bold">Terms of Service</Link> and <Link href="/" className="text-primary hover:underline font-bold">Privacy Policy</Link>.
+                I agree to the <Link href="#" className="text-primary hover:underline font-bold">Terms of Service</Link> and <Link href="#" className="text-primary hover:underline font-bold">Privacy Policy</Link>.
               </Label>
             </div>
 
@@ -128,6 +261,7 @@ export default function RegisterPage() {
               className="w-full h-12 text-lg font-bold shadow-lg shadow-primary/20 rounded-xl mt-4" 
               type="submit"
               disabled={loading}
+              suppressHydrationWarning
             >
               {loading ? "Creating Account..." : "Sign Up"}
               {!loading && <ArrowRight className="ml-2 h-5 w-5" />}
@@ -142,10 +276,10 @@ export default function RegisterPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200">
+            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
               <Github className="mr-2 h-4 w-4" /> Github
             </Button>
-            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200">
+            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
               Google
             </Button>
           </div>
