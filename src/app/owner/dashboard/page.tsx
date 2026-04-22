@@ -25,6 +25,7 @@ import {
   ResponsiveContainer 
 } from 'recharts'
 import { useState } from 'react'
+import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
 
