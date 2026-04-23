@@ -1,4 +1,3 @@
-
 "use client"
 
 import { 
@@ -17,7 +16,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useUser } from '@/firebase'
@@ -26,6 +25,11 @@ export function UserSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, href: '/' },
@@ -83,7 +87,12 @@ export function UserSidebar() {
         {/* Navigation Button on the Left */}
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full hover:bg-slate-100">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="rounded-full hover:bg-slate-100"
+              suppressHydrationWarning
+            >
               <Menu className="h-6 w-6 text-slate-600" />
             </Button>
           </SheetTrigger>
@@ -104,11 +113,11 @@ export function UserSidebar() {
         </Link>
 
         {/* Profile Logo on the Right */}
-        <Link href="/profile">
+        <Link href="/profile" suppressHydrationWarning>
           <Avatar className="h-9 w-9 border border-slate-200 shadow-sm transition-transform active:scale-95">
             <AvatarImage src={user?.photoURL || ""} />
             <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs uppercase">
-              {user?.displayName?.charAt(0) || user?.email?.charAt(0) || "U"}
+              {mounted ? (user?.displayName?.charAt(0) || user?.email?.charAt(0) || "U") : "..."}
             </AvatarFallback>
           </Avatar>
         </Link>
@@ -125,6 +134,7 @@ export function UserSidebar() {
           size="icon" 
           className="absolute -right-3 top-20 h-6 w-6 rounded-full border shadow-sm z-50"
           onClick={() => setIsCollapsed(!isCollapsed)}
+          suppressHydrationWarning
         >
           {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
         </Button>

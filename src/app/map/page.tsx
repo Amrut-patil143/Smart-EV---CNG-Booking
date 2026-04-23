@@ -1,4 +1,3 @@
-
 "use client"
 
 import { UserSidebar } from '@/components/layout/UserSidebar'
@@ -17,7 +16,7 @@ import {
   X
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -34,6 +33,11 @@ const MapInstance = dynamic(
 export default function MapPage() {
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const stations = useMemo(() => [
     { id: 1, name: 'EcoCharge Hub Central', lat: 40.7128, lng: -74.0060, type: 'EV', rating: 4.8, price: '$0.25/kWh', status: 'Available' },
@@ -42,6 +46,15 @@ export default function MapPage() {
     { id: 4, name: 'VoltStream Station', lat: 40.7400, lng: -74.0200, type: 'EV', rating: 4.2, price: '$0.22/kWh', status: 'Full' },
     { id: 5, name: 'Industrial Power', lat: 40.7500, lng: -73.9800, type: 'EV', rating: 4.6, price: '$0.28/kWh', status: 'Maintenance' },
   ], []);
+
+  if (!mounted) {
+    return (
+      <div className="flex h-screen bg-slate-50 overflow-hidden">
+        <UserSidebar />
+        <main className="flex-1 bg-slate-100" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -58,10 +71,15 @@ export default function MapPage() {
                 <Input 
                   placeholder="Search location or station..." 
                   className="pl-12 h-12 border-none bg-transparent focus-visible:ring-0 text-md placeholder:text-slate-400"
+                  suppressHydrationWarning
                 />
               </div>
               <div className="h-8 w-px bg-slate-200 mx-1 hidden sm:block" />
-              <Button variant="ghost" className="rounded-xl h-11 px-4 text-slate-600 font-bold hidden sm:flex items-center gap-2">
+              <Button 
+                variant="ghost" 
+                className="rounded-xl h-11 px-4 text-slate-600 font-bold hidden sm:flex items-center gap-2"
+                suppressHydrationWarning
+              >
                 <Filter className="h-4 w-4" />
                 Filters
               </Button>
@@ -74,6 +92,7 @@ export default function MapPage() {
                 size="icon" 
                 className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'map' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20 text-white" : "text-slate-400")}
                 onClick={() => setViewMode('map')}
+                suppressHydrationWarning
               >
                 <MapIcon className="h-5 w-5" />
               </Button>
@@ -82,6 +101,7 @@ export default function MapPage() {
                 size="icon" 
                 className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'list' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20 text-white" : "text-slate-400")}
                 onClick={() => setViewMode('list')}
+                suppressHydrationWarning
               >
                 <List className="h-5 w-5" />
               </Button>
@@ -107,7 +127,7 @@ export default function MapPage() {
                             <p className="text-sm text-slate-500">{station.type} • {station.status}</p>
                          </div>
                        </div>
-                       <Button size="icon" variant="ghost" className="rounded-full">
+                       <Button size="icon" variant="ghost" className="rounded-full" suppressHydrationWarning>
                          <ChevronRight className="h-5 w-5 text-slate-300" />
                        </Button>
                     </CardContent>
@@ -119,7 +139,11 @@ export default function MapPage() {
 
         {/* Map Controls */}
         <div className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-3 z-[1000]">
-          <Button size="icon" className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200">
+          <Button 
+            size="icon" 
+            className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
+            suppressHydrationWarning
+          >
             <Locate className="h-5 w-5" />
           </Button>
         </div>
@@ -140,6 +164,7 @@ export default function MapPage() {
                   size="icon" 
                   className="absolute top-4 right-4 h-10 w-10 bg-black/20 backdrop-blur-md text-white hover:bg-black/40 rounded-full"
                   onClick={() => setSelectedStation(null)}
+                  suppressHydrationWarning
                 >
                   <X className="h-5 w-5" />
                 </Button>
@@ -180,10 +205,10 @@ export default function MapPage() {
                 </div>
 
                 <div className="flex gap-3">
-                  <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-bold h-14 text-lg shadow-xl shadow-emerald-500/20 text-white">
+                  <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-bold h-14 text-lg shadow-xl shadow-emerald-500/20 text-white" suppressHydrationWarning>
                     <Link href={`/stations/st-${selectedStation.id}`}>Book Now</Link>
                   </Button>
-                  <Button variant="outline" className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50">
+                  <Button variant="outline" className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50" suppressHydrationWarning>
                     <Navigation className="h-6 w-6 text-emerald-500" />
                   </Button>
                 </div>
