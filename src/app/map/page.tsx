@@ -25,7 +25,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import 'leaflet/dist/leaflet.css'
 
-// Dynamically import the Map component to avoid SSR issues with Leaflet
+// Dynamically import the Map components to avoid SSR issues with Leaflet
 const MapContainer = dynamic(
   () => import('react-leaflet').then((mod) => mod.MapContainer),
   { ssr: false }
@@ -51,10 +51,19 @@ export default function MapPage() {
 
   useEffect(() => {
     setMounted(true);
-    // Import Leaflet on the client side to access the 'L' object
-    import('leaflet').then((leaflet) => {
+    // Import Leaflet on the client side
+    const initLeaflet = async () => {
+      const leaflet = await import('leaflet');
+      // Fix for default marker icons in Leaflet with Next.js
+      delete (leaflet.default.Icon.Default.prototype as any)._getIconUrl;
+      leaflet.default.Icon.Default.mergeOptions({
+        iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+        iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+      });
       setL(leaflet.default);
-    });
+    };
+    initLeaflet();
   }, []);
 
   const stations = useMemo(() => [
@@ -66,7 +75,7 @@ export default function MapPage() {
   ], []);
 
   // Custom Icon generator for Leaflet
-  const createCustomIcon = (station: any) => {
+  const createCustomIcon = useMemo(() => (station: any) => {
     if (!L) return null;
     
     const color = station.status === 'Available' ? '#10b981' : station.status === 'Full' ? '#f97316' : '#94a3b8';
@@ -82,9 +91,9 @@ export default function MapPage() {
       iconSize: [40, 40],
       iconAnchor: [20, 40],
     });
-  };
+  }, [L]);
 
-  if (!mounted) return null;
+  if (!mounted || !L) return null;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden" suppressHydrationWarning>
@@ -115,7 +124,7 @@ export default function MapPage() {
               <Button 
                 variant={viewMode === 'map' ? 'default' : 'ghost'} 
                 size="icon" 
-                className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'map' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20" : "text-slate-400")}
+                className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'map' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20 text-white" : "text-slate-400")}
                 onClick={() => setViewMode('map')}
               >
                 <MapIcon className="h-5 w-5" />
@@ -123,7 +132,7 @@ export default function MapPage() {
               <Button 
                 variant={viewMode === 'list' ? 'default' : 'ghost'} 
                 size="icon" 
-                className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'list' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20" : "text-slate-400")}
+                className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'list' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20 text-white" : "text-slate-400")}
                 onClick={() => setViewMode('list')}
               >
                 <List className="h-5 w-5" />
@@ -136,6 +145,7 @@ export default function MapPage() {
         <div className="flex-1 relative bg-slate-100">
           {viewMode === 'map' ? (
             <MapContainer 
+              key="chargeconnect-map"
               center={[40.7128, -74.0060]} 
               zoom={13} 
               style={{ height: '100%', width: '100%' }}
@@ -148,7 +158,7 @@ export default function MapPage() {
               />
               {stations.map((station) => (
                 <Marker 
-                  key={station.id} 
+                  key={`marker-${station.id}`} 
                   position={[station.lat, station.lng]} 
                   icon={createCustomIcon(station) as any}
                   eventHandlers={{
@@ -171,7 +181,7 @@ export default function MapPage() {
                     <CardContent className="p-6 flex items-center justify-between">
                        <div className="flex items-center gap-4">
                          <div className="h-16 w-16 rounded-2xl bg-slate-100 overflow-hidden">
-                            <img src={`https://picsum.photos/seed/list-${station.id}/100/100`} className="w-full h-full object-cover" />
+                            <img src={`https://picsum.photos/seed/list-${station.id}/100/100`} className="w-full h-full object-cover" alt={station.name} />
                          </div>
                          <div>
                             <h4 className="font-bold text-slate-900">{station.name}</h4>
@@ -251,7 +261,7 @@ export default function MapPage() {
                 </div>
 
                 <div className="flex gap-3">
-                  <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-bold h-14 text-lg shadow-xl shadow-emerald-500/20">
+                  <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-bold h-14 text-lg shadow-xl shadow-emerald-500/20 text-white">
                     <Link href={`/stations/st-${selectedStation.id}`}>Book Now</Link>
                   </Button>
                   <Button variant="outline" className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50">
