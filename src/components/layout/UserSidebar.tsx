@@ -80,6 +80,24 @@ export function UserSidebar() {
     <>
       {/* Mobile Nav */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b z-40 px-4 flex items-center justify-between gap-4">
+        {/* Navigation Button on the Left */}
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="rounded-full hover:bg-slate-100">
+              <Menu className="h-6 w-6 text-slate-600" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="p-0 w-72 border-r-slate-800">
+             <SidebarContent />
+          </SheetContent>
+        </Sheet>
+        
+        <Link href="/" className="flex items-center gap-2 font-headline text-lg font-bold text-slate-900 flex-1 justify-center">
+          <Zap className="h-5 w-5 text-emerald-500 fill-emerald-500" />
+          <span>ChargeConnect</span>
+        </Link>
+
+        {/* Profile Logo on the Right */}
         <Link href="/profile">
           <Avatar className="h-9 w-9 border border-slate-200 shadow-sm transition-transform active:scale-95">
             <AvatarImage src={user?.photoURL || ""} />
@@ -88,22 +106,6 @@ export function UserSidebar() {
             </AvatarFallback>
           </Avatar>
         </Link>
-        
-        <Link href="/" className="flex items-center gap-2 font-headline text-lg font-bold text-slate-900 flex-1 justify-center">
-          <Zap className="h-5 w-5 text-emerald-500 fill-emerald-500" />
-          <span>ChargeConnect</span>
-        </Link>
-
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full hover:bg-slate-100">
-              <Menu className="h-6 w-6 text-slate-600" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="p-0 w-72 border-l-slate-800">
-             <SidebarContent />
-          </SheetContent>
-        </Sheet>
       </div>
 
       {/* Desktop Sidebar */}
