@@ -17,7 +17,7 @@ import {
   X
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -41,6 +41,7 @@ export default function MapPage() {
     setMounted(true);
   }, []);
 
+  // Stable station data
   const stations = useMemo(() => [
     { id: 1, name: 'EcoCharge Hub Central', lat: 40.7128, lng: -74.0060, type: 'EV', rating: 4.8, price: '$0.25/kWh', status: 'Available' },
     { id: 2, name: 'FastCNG Express', lat: 40.7300, lng: -73.9950, type: 'CNG', rating: 4.5, price: '$1.15/kg', status: 'Available' },
@@ -48,6 +49,11 @@ export default function MapPage() {
     { id: 4, name: 'VoltStream Station', lat: 40.7400, lng: -74.0200, type: 'EV', rating: 4.2, price: '$0.22/kWh', status: 'Full' },
     { id: 5, name: 'Industrial Power', lat: 40.7500, lng: -73.9800, type: 'EV', rating: 4.6, price: '$0.28/kWh', status: 'Maintenance' },
   ], []);
+
+  // Stable callback to prevent MapInstance remounts
+  const handleSelectStation = useCallback((station: any) => {
+    setSelectedStation(station);
+  }, []);
 
   if (!mounted) {
     return (
@@ -111,9 +117,9 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Persistent Map Layer */}
+        {/* Persistent Map Layer - Never conditionally removed */}
         <div className="absolute inset-0 z-0">
-          <MapInstance stations={stations} onSelectStation={setSelectedStation} />
+          <MapInstance stations={stations} onSelectStation={handleSelectStation} />
         </div>
 
         {/* List View Overlay - Renders on top of map to keep map mounted */}
@@ -122,7 +128,7 @@ export default function MapPage() {
             <div className="max-w-4xl mx-auto space-y-4">
               {stations.map((station) => (
                 <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer" onClick={() => {
-                  setSelectedStation(station);
+                  handleSelectStation(station);
                   setViewMode('map');
                 }}>
                   <CardContent className="p-6 flex items-center justify-between">
@@ -177,7 +183,7 @@ export default function MapPage() {
                   variant="ghost" 
                   size="icon" 
                   className="absolute top-4 right-4 h-10 w-10 bg-black/20 backdrop-blur-md text-white hover:bg-black/40 rounded-full"
-                  onClick={() => setSelectedStation(null)}
+                  onClick={() => handleSelectStation(null)}
                   suppressHydrationWarning
                 >
                   <X className="h-5 w-5" />

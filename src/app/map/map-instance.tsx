@@ -6,7 +6,10 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 
-// Fix default marker icons globally - only needs to run once
+/**
+ * Global Leaflet configuration.
+ * Executed only on the client once to fix marker icon paths.
+ */
 if (typeof window !== 'undefined') {
   delete (L.Icon.Default.prototype as any)._getIconUrl
   L.Icon.Default.mergeOptions({
@@ -23,18 +26,16 @@ interface MapInstanceProps {
 
 /**
  * MapInstance handles the Leaflet map lifecycle.
- * It is wrapped in memo to prevent unnecessary re-renders from the parent.
+ * It is wrapped in memo to prevent unnecessary re-renders from the parent,
+ * which is critical for avoiding "Map container is already initialized" errors.
  */
 function MapInstance({ stations, onSelectStation }: MapInstanceProps) {
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     setMounted(true)
-    // Cleanup function ensures that if this component ever unmounts,
-    // the next mount won't see a "polluted" DOM state.
-    return () => {
-      setMounted(false)
-    }
+    // No explicit cleanup needed for react-leaflet if component stays mounted.
+    // However, we ensure mounted state is stable.
   }, [])
 
   const createCustomIcon = (station: any) => {
@@ -63,6 +64,7 @@ function MapInstance({ stations, onSelectStation }: MapInstanceProps) {
       zoomControl={false}
       className="z-0"
       scrollWheelZoom={true}
+      suppressHydrationWarning
     >
       <TileLayer
         url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
