@@ -23,7 +23,6 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 
 // Dynamically import the Map logic to isolate Leaflet.
-// The loader is cached and stable.
 const MapInstance = dynamic(
   () => import('./map-instance'),
   { 
@@ -55,16 +54,18 @@ export default function MapPage() {
     setSelectedStation(station);
   }, []);
 
-  // Structural Shell: The root and main containers MUST remain stable.
-  // We avoid conditional returns at the top level to prevent unmounting the entire tree.
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <UserSidebar />
       
       <main className="flex-1 flex flex-col relative h-full">
-        {/* Interactive Layer: Gated by mount to ensure client-side hydration consistency */}
         {mounted ? (
           <>
+            {/* Persistent Map Layer: Stays mounted in a stable container */}
+            <div className="absolute inset-0 z-0">
+              <MapInstance stations={stations} onSelectStation={handleSelectStation} />
+            </div>
+
             {/* Top Controls Overlay */}
             <div className="absolute top-20 lg:top-6 left-0 right-0 px-4 lg:px-6 z-[1001] pointer-events-none">
               <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-3 pointer-events-auto">
@@ -109,11 +110,6 @@ export default function MapPage() {
                   </Button>
                 </div>
               </div>
-            </div>
-
-            {/* Persistent Map Layer: Stays mounted forever */}
-            <div className="absolute inset-0 z-0">
-              <MapInstance stations={stations} onSelectStation={handleSelectStation} />
             </div>
 
             {/* List View Overlay */}
@@ -232,9 +228,8 @@ export default function MapPage() {
             )}
           </>
         ) : (
-          /* Placeholder / SSR state to maintain DOM stability */
           <div className="flex-1 bg-slate-100 animate-pulse flex items-center justify-center text-slate-400">
-            Loading interactive experience...
+            Initializing interactive interface...
           </div>
         )}
       </main>

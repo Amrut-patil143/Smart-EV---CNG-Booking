@@ -1,23 +1,9 @@
 
 "use client"
 
-import { useEffect, useState, memo, useMemo } from 'react'
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
-import 'leaflet/dist/leaflet.css'
+import { useEffect, useRef, memo } from 'react'
 import L from 'leaflet'
-
-/**
- * Global Leaflet configuration.
- * Executed only on the client once to fix marker icon paths.
- */
-if (typeof window !== 'undefined') {
-  delete (L.Icon.Default.prototype as any)._getIconUrl
-  L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-  })
-}
+import 'leaflet/dist/leaflet.css'
 
 interface MapInstanceProps {
   stations: any[]
@@ -25,67 +11,90 @@ interface MapInstanceProps {
 }
 
 /**
- * MapInstance handles the Leaflet map lifecycle.
- * It is wrapped in memo to prevent unnecessary re-renders.
+ * MapInstance handles the Leaflet map lifecycle using vanilla Leaflet.
+ * This pattern is more stable in Next.js/React 18 than MapContainer.
  */
 function MapInstance({ stations, onSelectStation }: MapInstanceProps) {
-  const [isClient, setIsClient] = useState(false)
+  const mapContainerRef = useRef<HTMLDivElement>(null)
+  const mapInstanceRef = useRef<L.Map | null>(null)
+  const markersRef = useRef<L.Marker[]>([])
 
   useEffect(() => {
-    setIsClient(true)
+    if (!mapContainerRef.current || mapInstanceRef.current) return
+
+    // Initialize map
+    const map = L.map(mapContainerRef.current, {
+      center: [40.7128, -74.0060],
+      zoom: 13,
+      zoomControl: false,
+      scrollWheelZoom: true,
+    })
+
+    // Add Tile Layer
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    }).addTo(map)
+
+    mapInstanceRef.current = map
+
+    // Fix marker icon issue
+    delete (L.Icon.Default.prototype as any)._getIconUrl
+    L.Icon.Default.mergeOptions({
+      iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+      iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+      shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+    })
+
+    // Cleanup on unmount
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove()
+        mapInstanceRef.current = null
+      }
+    }
   }, [])
 
-  // Memoize marker icon creator to prevent recreation on every render
-  const createCustomIcon = useMemo(() => (station: any) => {
-    const color = station.status === 'Available' ? '#10b981' : station.status === 'Full' ? '#f97316' : '#94a3b8';
-    const iconHtml = `
-      <div class="flex items-center justify-center w-10 h-10 rounded-2xl bg-white border-2 border-white shadow-xl overflow-hidden" style="background-color: ${color}">
-        ${station.type === 'EV' ? '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 L3 14 L12 14 L11 22 L21 10 L12 10 Z"></path></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="15" y1="22" y2="22"></line><line x1="4" x2="14" y1="9" y2="9"></line><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"></path><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"></path></svg>'}
-      </div>
-    `;
+  // Manage markers independently when stations or selection handler changes
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
 
-    return new L.DivIcon({
-      html: iconHtml,
-      className: 'custom-marker',
-      iconSize: [40, 40],
-      iconAnchor: [20, 40],
-    });
-  }, []);
+    // Remove old markers
+    markersRef.current.forEach(m => m.remove())
+    markersRef.current = []
 
-  if (!isClient) return null
+    // Add new markers
+    stations.forEach(station => {
+      const color = station.status === 'Available' ? '#10b981' : station.status === 'Full' ? '#f97316' : '#94a3b8';
+      const iconHtml = `
+        <div class="flex items-center justify-center w-10 h-10 rounded-2xl bg-white border-2 border-white shadow-xl overflow-hidden" style="background-color: ${color}">
+          ${station.type === 'EV' ? '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 L3 14 L12 14 L11 22 L21 10 L12 10 Z"></path></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="15" y1="22" y2="22"></line><line x1="4" x2="14" y1="9" y2="9"></line><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"></path><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"></path></svg>'}
+        </div>
+      `;
 
-  return (
-    <MapContainer 
-      center={[40.7128, -74.0060]} 
-      zoom={13} 
-      style={{ height: '100%', width: '100%' }}
-      zoomControl={false}
-      className="z-0"
-      scrollWheelZoom={true}
-    >
-      <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-      />
-      {stations.map((station) => (
-        <Marker 
-          key={`station-marker-${station.id}`} 
-          position={[station.lat, station.lng]} 
-          icon={createCustomIcon(station)}
-          eventHandlers={{
-            click: () => onSelectStation(station),
-          }}
-        >
-          <Popup className="custom-popup">
-            <div className="p-1">
-              <p className="font-bold text-slate-900">{station.name}</p>
-              <p className="text-xs text-emerald-600 font-bold">{station.price}</p>
-            </div>
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
-  )
+      const marker = L.marker([station.lat, station.lng], {
+        icon: new L.DivIcon({
+          html: iconHtml,
+          className: 'custom-marker',
+          iconSize: [40, 40],
+          iconAnchor: [20, 40],
+        })
+      })
+      .on('click', () => onSelectStation(station))
+      .addTo(map);
+
+      marker.bindPopup(`
+        <div class="p-1">
+          <p style="margin: 0; font-weight: bold; color: #0f172a;">${station.name}</p>
+          <p style="margin: 4px 0 0 0; font-size: 12px; color: #10b981; font-weight: bold;">${station.price}</p>
+        </div>
+      `)
+
+      markersRef.current.push(marker)
+    })
+  }, [stations, onSelectStation])
+
+  return <div ref={mapContainerRef} className="h-full w-full z-0" />
 }
 
-export default memo(MapInstance);
+export default memo(MapInstance)
