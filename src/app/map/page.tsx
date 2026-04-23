@@ -10,8 +10,6 @@ import {
   Search, 
   Locate, 
   Star, 
-  Zap, 
-  Fuel as FuelIcon, 
   ChevronRight, 
   Filter, 
   List,
@@ -19,52 +17,23 @@ import {
   X
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import 'leaflet/dist/leaflet.css'
 
-// Dynamically import the Map components to avoid SSR issues with Leaflet
-const MapContainer = dynamic(
-  () => import('react-leaflet').then((mod) => mod.MapContainer),
-  { ssr: false }
-)
-const TileLayer = dynamic(
-  () => import('react-leaflet').then((mod) => mod.TileLayer),
-  { ssr: false }
-)
-const Marker = dynamic(
-  () => import('react-leaflet').then((mod) => mod.Marker),
-  { ssr: false }
-)
-const Popup = dynamic(
-  () => import('react-leaflet').then((mod) => mod.Popup),
-  { ssr: false }
+// Dynamically import the Map logic to isolate Leaflet and avoid SSR/Initialization issues
+const MapInstance = dynamic(
+  () => import('./map-instance'),
+  { 
+    ssr: false,
+    loading: () => <div className="h-full w-full bg-slate-100 animate-pulse flex items-center justify-center text-slate-400">Loading Map...</div>
+  }
 )
 
 export default function MapPage() {
-  const [mounted, setMounted] = useState(false);
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
-  const [L, setL] = useState<any>(null);
-
-  useEffect(() => {
-    setMounted(true);
-    // Import Leaflet on the client side
-    const initLeaflet = async () => {
-      const leaflet = await import('leaflet');
-      // Fix for default marker icons in Leaflet with Next.js
-      delete (leaflet.default.Icon.Default.prototype as any)._getIconUrl;
-      leaflet.default.Icon.Default.mergeOptions({
-        iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-        iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-      });
-      setL(leaflet.default);
-    };
-    initLeaflet();
-  }, []);
 
   const stations = useMemo(() => [
     { id: 1, name: 'EcoCharge Hub Central', lat: 40.7128, lng: -74.0060, type: 'EV', rating: 4.8, price: '$0.25/kWh', status: 'Available' },
@@ -74,29 +43,8 @@ export default function MapPage() {
     { id: 5, name: 'Industrial Power', lat: 40.7500, lng: -73.9800, type: 'EV', rating: 4.6, price: '$0.28/kWh', status: 'Maintenance' },
   ], []);
 
-  // Custom Icon generator for Leaflet
-  const createCustomIcon = useMemo(() => (station: any) => {
-    if (!L) return null;
-    
-    const color = station.status === 'Available' ? '#10b981' : station.status === 'Full' ? '#f97316' : '#94a3b8';
-    const iconHtml = `
-      <div class="flex items-center justify-center w-10 h-10 rounded-2xl bg-white border-2 border-white shadow-xl overflow-hidden" style="background-color: ${color}">
-        ${station.type === 'EV' ? '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zap"><path d="M4 14.71 13.06 4.31a1.01 1.01 0 0 1 1.54.13l.31.42a1 1 0 0 1-.13 1.29l-4.5 3.56a1 1 0 0 0-.31.78l.42 6.51a1 1 0 0 1-1.54.13l-.31-.42a1 1 0 0 1 .13-1.29l4.5-3.56a1 1 0 0 0 .31-.78l-.42-6.51z"></path></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-fuel"><line x1="3" x2="15" y1="22" y2="22"></line><line x1="4" x2="14" y1="9" y2="9"></line><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"></path><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"></path></svg>'}
-      </div>
-    `;
-
-    return new L.DivIcon({
-      html: iconHtml,
-      className: 'custom-marker',
-      iconSize: [40, 40],
-      iconAnchor: [20, 40],
-    });
-  }, [L]);
-
-  if (!mounted || !L) return null;
-
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden" suppressHydrationWarning>
+    <div className="flex h-screen bg-slate-50 overflow-hidden">
       <UserSidebar />
       
       <main className="flex-1 flex flex-col relative h-full">
@@ -141,39 +89,10 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Map API Section */}
+        {/* Map Section */}
         <div className="flex-1 relative bg-slate-100">
           {viewMode === 'map' ? (
-            <MapContainer 
-              key="chargeconnect-map"
-              center={[40.7128, -74.0060]} 
-              zoom={13} 
-              style={{ height: '100%', width: '100%' }}
-              zoomControl={false}
-              className="z-10"
-            >
-              <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-              />
-              {stations.map((station) => (
-                <Marker 
-                  key={`marker-${station.id}`} 
-                  position={[station.lat, station.lng]} 
-                  icon={createCustomIcon(station) as any}
-                  eventHandlers={{
-                    click: () => setSelectedStation(station),
-                  }}
-                >
-                  <Popup className="custom-popup">
-                    <div className="p-1">
-                      <p className="font-bold text-slate-900">{station.name}</p>
-                      <p className="text-xs text-emerald-600 font-bold">{station.price}</p>
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
+            <MapInstance stations={stations} onSelectStation={setSelectedStation} />
           ) : (
             <div className="h-full overflow-y-auto pt-40 px-6 max-w-4xl mx-auto space-y-4 pb-12">
                {stations.map((station) => (
