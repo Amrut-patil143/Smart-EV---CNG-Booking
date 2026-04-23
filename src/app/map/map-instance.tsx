@@ -51,7 +51,7 @@ export default function MapInstance({ stations, onSelectStation }: MapInstancePr
       zoom={13} 
       style={{ height: '100%', width: '100%' }}
       zoomControl={false}
-      className="z-10"
+      className="z-0"
     >
       <TileLayer
         url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"

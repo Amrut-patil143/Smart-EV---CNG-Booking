@@ -9,7 +9,6 @@ import {
   Activity, 
   DollarSign, 
   Zap, 
-  ArrowUpRight, 
   Clock, 
   BrainCircuit, 
   TrendingUp,
@@ -25,7 +24,7 @@ import {
   Tooltip as ChartTooltip, 
   ResponsiveContainer 
 } from 'recharts'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
@@ -44,6 +43,11 @@ export default function OwnerDashboardPage() {
   const { toast } = useToast();
   const [predicting, setPredicting] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const stats = [
     { title: "Total Bookings", value: "48", icon: Ticket, sub: "Today", trend: "+12%" },
@@ -78,6 +82,8 @@ export default function OwnerDashboardPage() {
     }
   };
 
+  if (!mounted) return <div className="p-8 bg-slate-50 min-h-screen animate-pulse" />;
+
   return (
     <div className="space-y-8">
       <div className="flex justify-between items-end">
@@ -86,8 +92,8 @@ export default function OwnerDashboardPage() {
           <p className="text-muted-foreground">Welcome back, EcoCharge Admin</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline">Download Report</Button>
-          <Button onClick={handleAiPrediction} disabled={predicting}>
+          <Button variant="outline" suppressHydrationWarning>Download Report</Button>
+          <Button onClick={handleAiPrediction} disabled={predicting} suppressHydrationWarning>
             {predicting ? (
               <Activity className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -179,7 +185,7 @@ export default function OwnerDashboardPage() {
                     </div>
                   </div>
                 ))}
-                <Button variant="secondary" className="w-full bg-white text-primary hover:bg-white/90">View Full Analysis</Button>
+                <Button variant="secondary" className="w-full bg-white text-primary hover:bg-white/90" suppressHydrationWarning>View Full Analysis</Button>
               </div>
             ) : (
               <div className="text-center py-8">
@@ -190,6 +196,7 @@ export default function OwnerDashboardPage() {
                   className="bg-transparent border-white/30 text-white hover:bg-white/10"
                   onClick={handleAiPrediction}
                   disabled={predicting}
+                  suppressHydrationWarning
                 >
                   Start Optimization
                 </Button>
@@ -223,7 +230,9 @@ export default function OwnerDashboardPage() {
                   </div>
                 </div>
               ))}
-              <Button variant="link" className="w-full text-xs" asChild><Link href="/owner/bookings">View all bookings</Link></Button>
+              <Button variant="link" className="w-full text-xs" asChild suppressHydrationWarning>
+                <Link href="/owner/bookings">View all bookings</Link>
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -248,11 +257,13 @@ export default function OwnerDashboardPage() {
                       <p className="text-xs text-muted-foreground">User: {sess.userName}</p>
                       <p className="text-xl font-mono font-bold mt-1">20:45 <span className="text-sm font-normal text-muted-foreground">mins</span></p>
                     </div>
-                    <Button size="sm" variant="destructive">End Session</Button>
+                    <Button size="sm" variant="destructive" suppressHydrationWarning>End Session</Button>
                   </div>
                 </div>
               ))}
-              <Button variant="outline" className="w-full text-xs" asChild><Link href="/owner/sessions">Manage all sessions</Link></Button>
+              <Button variant="outline" className="w-full text-xs" asChild suppressHydrationWarning>
+                <Link href="/owner/sessions">Manage all sessions</Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

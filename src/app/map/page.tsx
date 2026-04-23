@@ -1,3 +1,4 @@
+
 "use client"
 
 import { UserSidebar } from '@/components/layout/UserSidebar'
@@ -21,7 +22,8 @@ import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 
-// Dynamically import the Map logic to isolate Leaflet and avoid SSR/Initialization issues
+// Dynamically import the Map logic to isolate Leaflet and avoid SSR issues.
+// We keep this component stable by rendering it once and never unmounting.
 const MapInstance = dynamic(
   () => import('./map-instance'),
   { 
@@ -62,7 +64,7 @@ export default function MapPage() {
       
       <main className="flex-1 flex flex-col relative h-full">
         {/* Top Controls Overlay */}
-        <div className="absolute top-20 lg:top-6 left-0 right-0 px-4 lg:px-6 z-[1000] pointer-events-none">
+        <div className="absolute top-20 lg:top-6 left-0 right-0 px-4 lg:px-6 z-[1001] pointer-events-none">
           <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-3 pointer-events-auto">
             {/* Search Bar Group */}
             <div className="flex-1 flex items-center bg-white/95 backdrop-blur-xl border border-slate-200/50 p-1.5 rounded-2xl shadow-2xl">
@@ -109,48 +111,60 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Map Section */}
-        <div className="flex-1 relative bg-slate-100">
-          {viewMode === 'map' ? (
-            <MapInstance stations={stations} onSelectStation={setSelectedStation} />
-          ) : (
-            <div className="h-full overflow-y-auto pt-40 px-6 max-w-4xl mx-auto space-y-4 pb-12">
-               {stations.map((station) => (
-                  <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer" onClick={() => setSelectedStation(station)}>
-                    <CardContent className="p-6 flex items-center justify-between">
-                       <div className="flex items-center gap-4">
-                         <div className="h-16 w-16 rounded-2xl bg-slate-100 overflow-hidden">
-                            <img src={`https://picsum.photos/seed/list-${station.id}/100/100`} className="w-full h-full object-cover" alt={station.name} />
-                         </div>
-                         <div>
-                            <h4 className="font-bold text-slate-900">{station.name}</h4>
-                            <p className="text-sm text-slate-500">{station.type} • {station.status}</p>
-                         </div>
-                       </div>
-                       <Button size="icon" variant="ghost" className="rounded-full" suppressHydrationWarning>
-                         <ChevronRight className="h-5 w-5 text-slate-300" />
-                       </Button>
-                    </CardContent>
-                  </Card>
-               ))}
-            </div>
-          )}
+        {/* Persistent Map Layer */}
+        <div className="absolute inset-0 z-0">
+          <MapInstance stations={stations} onSelectStation={setSelectedStation} />
         </div>
 
-        {/* Map Controls */}
-        <div className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-3 z-[1000]">
-          <Button 
-            size="icon" 
-            className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
-            suppressHydrationWarning
-          >
-            <Locate className="h-5 w-5" />
-          </Button>
-        </div>
+        {/* List View Overlay - Renders on top of map to keep map mounted */}
+        {viewMode === 'list' && (
+          <div className="absolute inset-0 z-[1002] bg-slate-50 overflow-y-auto pt-40 px-6 pb-12 animate-in fade-in duration-300">
+            <div className="max-w-4xl mx-auto space-y-4">
+              {stations.map((station) => (
+                <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer" onClick={() => {
+                  setSelectedStation(station);
+                  setViewMode('map');
+                }}>
+                  <CardContent className="p-6 flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="h-16 w-16 rounded-2xl bg-slate-100 overflow-hidden">
+                        <img 
+                          src={`https://picsum.photos/seed/list-${station.id}/100/100`} 
+                          className="w-full h-full object-cover" 
+                          alt={station.name} 
+                        />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-slate-900">{station.name}</h4>
+                        <p className="text-sm text-slate-500">{station.type} • {station.status}</p>
+                      </div>
+                    </div>
+                    <Button size="icon" variant="ghost" className="rounded-full" suppressHydrationWarning>
+                      <ChevronRight className="h-5 w-5 text-slate-300" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Map UI Controls */}
+        {viewMode === 'map' && (
+          <div className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-3 z-[1001]">
+            <Button 
+              size="icon" 
+              className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
+              suppressHydrationWarning
+            >
+              <Locate className="h-5 w-5" />
+            </Button>
+          </div>
+        )}
 
         {/* Station Detail Panel */}
         {selectedStation && (
-          <div className="absolute bottom-6 left-6 right-6 lg:left-auto lg:right-6 lg:bottom-12 lg:w-[400px] z-[1001] animate-in slide-in-from-bottom-10 duration-500">
+          <div className="absolute bottom-6 left-6 right-6 lg:left-auto lg:right-6 lg:bottom-12 lg:w-[400px] z-[1003] animate-in slide-in-from-bottom-10 duration-500">
             <Card className="border-none shadow-[0_32px_64px_-12px_rgba(0,0,0,0.3)] rounded-[2.5rem] overflow-hidden bg-white/95 backdrop-blur-xl">
               <div className="h-44 relative group">
                 <img 
