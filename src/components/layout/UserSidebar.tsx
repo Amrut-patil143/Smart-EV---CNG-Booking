@@ -1,0 +1,113 @@
+
+"use client"
+
+import { 
+  LayoutDashboard, 
+  MapPin, 
+  Map as MapIcon,
+  Ticket, 
+  User,
+  Zap,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  Menu
+} from 'lucide-react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+
+export function UserSidebar() {
+  const pathname = usePathname();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const menuItems = [
+    { name: 'Dashboard', icon: LayoutDashboard, href: '/' },
+    { name: 'Stations', icon: MapPin, href: '/stations' },
+    { name: 'Map View', icon: MapIcon, href: '/map' },
+    { name: 'My Bookings', icon: Ticket, href: '/bookings' },
+    { name: 'Profile', icon: User, href: '/profile' },
+  ];
+
+  const SidebarContent = () => (
+    <div className="flex flex-col h-full bg-[#0F172A] text-slate-200">
+      <div className="p-6 flex items-center justify-between">
+        {(!isCollapsed || pathname === '/') && (
+          <Link href="/" className="flex items-center gap-2 font-headline text-xl font-bold text-white">
+            <Zap className="h-6 w-6 text-emerald-400 fill-emerald-400" />
+            <span>ChargeConnect</span>
+          </Link>
+        )}
+      </div>
+
+      <nav className="flex-1 px-4 space-y-2 py-4">
+        {menuItems.map((item) => {
+          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+          return (
+            <Link 
+              key={item.name} 
+              href={item.href}
+              className={cn(
+                "flex items-center gap-3 px-3 py-3 rounded-xl transition-all group",
+                isActive 
+                  ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
+                  : "hover:bg-slate-800 text-slate-400 hover:text-white"
+              )}
+            >
+              <item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-slate-500 group-hover:text-emerald-400")} />
+              {(!isCollapsed || pathname === '/') && <span className="font-semibold">{item.name}</span>}
+            </Link>
+          )
+        })}
+      </nav>
+
+      <div className="p-4 border-t border-slate-800">
+        <button className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all">
+          <LogOut className="h-5 w-5" />
+          {(!isCollapsed || pathname === '/') && <span className="font-semibold">Logout</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Mobile Nav */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b z-40 px-4 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 font-headline text-xl font-bold text-slate-900">
+          <Zap className="h-6 w-6 text-emerald-500 fill-emerald-500" />
+          <span>ChargeConnect</span>
+        </Link>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon">
+              <Menu className="h-6 w-6" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="p-0 w-72">
+             <SidebarContent />
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* Desktop Sidebar */}
+      <aside className={cn(
+        "hidden lg:flex h-screen sticky top-0 transition-all duration-300 flex-col z-40 shadow-2xl",
+        isCollapsed ? "w-20" : "w-64"
+      )}>
+        <SidebarContent />
+        <Button 
+          variant="secondary" 
+          size="icon" 
+          className="absolute -right-3 top-20 h-6 w-6 rounded-full border shadow-sm z-50"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+        >
+          {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+        </Button>
+      </aside>
+    </>
+  )
+}

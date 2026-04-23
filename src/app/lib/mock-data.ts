@@ -58,6 +58,17 @@ export const MOCK_STATIONS: Station[] = [
     price: 0.18,
     status: 'Maintenance',
     ownerId: 'owner-2'
+  },
+  {
+    id: 'st-4',
+    name: 'GreenRefuel Plaza',
+    location: 'North Bypass, Area 51',
+    type: 'EV',
+    totalPoints: 20,
+    availablePoints: 15,
+    price: 0.30,
+    status: 'Active',
+    ownerId: 'owner-3'
   }
 ];
 
