@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -11,16 +12,14 @@ import {
   Zap, 
   AlertTriangle,
   TrendingUp,
-  ArrowUpRight,
   MoreHorizontal,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react'
 import { 
-  BarChart, 
-  Bar, 
+  CartesianGrid, 
   XAxis, 
   YAxis, 
-  CartesianGrid, 
   Tooltip as ChartTooltip, 
   ResponsiveContainer,
   AreaChart,
@@ -46,10 +45,10 @@ export default function AdminDashboardPage() {
   }, []);
 
   const stats = [
-    { title: "Total Users", value: "2,543", icon: Users, trend: "+12.5%", color: "text-blue-500", bg: "bg-blue-50" },
-    { title: "Active Stations", value: "142", icon: MapPin, trend: "+4.2%", color: "text-emerald-500", bg: "bg-emerald-50" },
-    { title: "System Revenue", value: "$42,850", icon: DollarSign, trend: "+18.3%", color: "text-purple-500", bg: "bg-purple-50" },
-    { title: "Active Sessions", value: "84", icon: Activity, trend: "+6", color: "text-orange-500", bg: "bg-orange-50" },
+    { title: "Network Users", value: "2,543", icon: Users, trend: "+12.5%", color: "text-blue-500", bg: "bg-blue-50" },
+    { title: "Online Stations", value: "142", icon: MapPin, trend: "+4.2%", color: "text-emerald-500", bg: "bg-emerald-50" },
+    { title: "Total Revenue", value: "$42,850", icon: DollarSign, trend: "+18.3%", color: "text-purple-500", bg: "bg-purple-50" },
+    { title: "Active Slots", value: "84", icon: Activity, trend: "+6", color: "text-orange-500", bg: "bg-orange-50" },
   ];
 
   if (!mounted) return <div className="animate-pulse bg-slate-100 h-screen rounded-3xl" />;
@@ -58,18 +57,18 @@ export default function AdminDashboardPage() {
     <div className="space-y-12 animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div>
-          <Badge className="mb-4 bg-emerald-500/10 text-emerald-600 border-none px-4 py-1.5 font-black uppercase tracking-widest text-[10px]">
-            System Status: Healthy
+          <Badge className="mb-4 bg-emerald-500/10 text-emerald-600 border-none px-4 py-1.5 font-black uppercase tracking-widest text-[10px] flex items-center gap-2 w-fit">
+            <ShieldCheck className="h-3 w-3" /> System Integrity: Optimal
           </Badge>
-          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Global Dashboard</h1>
-          <p className="text-slate-500 mt-2 text-lg">Real-time oversight of the ChargeConnect network.</p>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">System Controller</h1>
+          <p className="text-slate-500 mt-2 text-lg">Centralized oversight of the ChargeConnect ecosystem.</p>
         </div>
         <div className="flex gap-3">
           <Button variant="outline" className="rounded-2xl h-12 px-6 font-bold border-slate-200">
-            Export Analytics
+            Export Logs
           </Button>
-          <Button className="rounded-2xl h-12 px-6 font-bold bg-emerald-600 hover:bg-emerald-700 shadow-xl shadow-emerald-600/20">
-            System Maintenance
+          <Button className="rounded-2xl h-12 px-6 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
+            System Reboot
           </Button>
         </div>
       </div>
@@ -101,7 +100,7 @@ export default function AdminDashboardPage() {
             <div className="flex justify-between items-center">
               <div>
                 <CardTitle className="text-2xl font-bold font-headline text-slate-900">Revenue Velocity</CardTitle>
-                <CardDescription className="text-slate-500 mt-1">Network-wide earnings over the last 7 days</CardDescription>
+                <CardDescription className="text-slate-500 mt-1">Global earnings trajectory</CardDescription>
               </div>
               <Button variant="ghost" size="icon" className="rounded-full"><MoreHorizontal /></Button>
             </div>
@@ -140,15 +139,15 @@ export default function AdminDashboardPage() {
           <CardHeader className="p-10">
             <CardTitle className="text-2xl font-bold font-headline flex items-center gap-3">
               <AlertTriangle className="h-7 w-7 text-amber-400" />
-              System Alerts
+              Alert Center
             </CardTitle>
-            <CardDescription className="text-slate-400">Critical items requiring attention</CardDescription>
+            <CardDescription className="text-slate-400">Security and network events</CardDescription>
           </CardHeader>
           <CardContent className="p-10 pt-0 space-y-6">
             {[
               { type: 'Station Offline', detail: 'VoltStream Riverside (#st-3)', time: '12m ago', severity: 'High' },
-              { type: 'Payment Failed', detail: 'User #4829 - Stripe Error 402', time: '45m ago', severity: 'Med' },
-              { type: 'Capacity Warning', detail: 'EcoCharge Hub Central at 95%', time: '1h ago', severity: 'Low' },
+              { type: 'Payment Delay', detail: 'Gateway Latency Detected', time: '45m ago', severity: 'Med' },
+              { type: 'Capacity Alert', detail: 'EcoCharge Hub Central at 95%', time: '1h ago', severity: 'Low' },
             ].map((alert, i) => (
               <div key={i} className="bg-white/5 border border-white/5 p-5 rounded-3xl space-y-3">
                 <div className="flex justify-between items-center">
@@ -162,41 +161,11 @@ export default function AdminDashboardPage() {
               </div>
             ))}
             <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs">
-              Resolve All Issues
+              Acknowledge All
             </Button>
           </CardContent>
         </Card>
       </div>
-
-      <section>
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="text-3xl font-bold font-headline text-slate-900">Recent Network Activity</h2>
-          <Button variant="ghost" className="font-black text-emerald-600 uppercase tracking-widest text-xs">
-            View System Log <ChevronRight className="ml-1 h-4 w-4" />
-          </Button>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {[1, 2, 3].map((i) => (
-            <Card key={i} className="border-none shadow-sm rounded-[2.5rem] bg-white p-8">
-              <div className="flex items-center gap-4 mb-6">
-                <div className="h-14 w-14 rounded-2xl bg-slate-50 flex items-center justify-center border border-slate-100">
-                  <TrendingUp className="h-7 w-7 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900">New Station Verified</h4>
-                  <p className="text-xs text-slate-500 font-medium">By Admin Team • 2h ago</p>
-                </div>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed mb-6 font-medium">
-                "GreenRefuel Plaza" has completed its safety audit and is now live on the public network map.
-              </p>
-              <Button variant="outline" className="w-full rounded-2xl h-12 font-bold border-slate-200">
-                Audit Record
-              </Button>
-            </Card>
-          ))}
-        </div>
-      </section>
     </div>
   )
 }
