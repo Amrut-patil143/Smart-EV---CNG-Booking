@@ -10,7 +10,8 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Menu
+  Menu,
+  ShieldAlert
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -71,7 +72,15 @@ export function UserSidebar() {
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-800">
+      <div className="p-4 border-t border-slate-800 space-y-2">
+        <Link 
+          href="/admin/dashboard"
+          className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-500 hover:bg-emerald-500/10 hover:text-emerald-400 transition-all group"
+        >
+          <ShieldAlert className="h-5 w-5" />
+          {(!isCollapsed || pathname === '/') && <span className="font-semibold text-xs uppercase tracking-widest">Admin Portal</span>}
+        </Link>
+        
         <button className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all">
           <LogOut className="h-5 w-5" />
           {(!isCollapsed || pathname === '/') && <span className="font-semibold">Logout</span>}
@@ -84,7 +93,6 @@ export function UserSidebar() {
     <>
       {/* Mobile Nav */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b z-40 px-4 flex items-center justify-between gap-4">
-        {/* Navigation Button on the Left */}
         <Sheet>
           <SheetTrigger asChild>
             <Button 
@@ -112,7 +120,6 @@ export function UserSidebar() {
           <span>ChargeConnect</span>
         </Link>
 
-        {/* Profile Logo on the Right */}
         <Link href="/profile" suppressHydrationWarning>
           <Avatar className="h-9 w-9 border border-slate-200 shadow-sm transition-transform active:scale-95">
             <AvatarImage src={user?.photoURL || ""} />
