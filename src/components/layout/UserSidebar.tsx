@@ -18,7 +18,7 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useUser } from '@/firebase'
 
@@ -88,7 +88,13 @@ export function UserSidebar() {
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-72 border-r-slate-800">
-             <SidebarContent />
+            <SheetHeader className="sr-only">
+              <SheetTitle>Navigation Menu</SheetTitle>
+              <SheetDescription>
+                Access your dashboard, stations, map, bookings, and profile settings.
+              </SheetDescription>
+            </SheetHeader>
+            <SidebarContent />
           </SheetContent>
         </Sheet>
         
