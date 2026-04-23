@@ -1,3 +1,4 @@
+
 "use client"
 
 import { UserSidebar } from '@/components/layout/UserSidebar'
@@ -12,13 +13,13 @@ import {
   Navigation, 
   Star, 
   ShieldCheck, 
-  Search,
-  ChevronRight,
-  TrendingUp
+  TrendingUp,
+  ChevronRight
 } from 'lucide-react'
 import { MOCK_STATIONS } from '@/app/lib/mock-data'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { cn } from '@/lib/utils'
 
 export default function UserDashboard() {
   const [mounted, setMounted] = useState(false);
@@ -34,6 +35,7 @@ export default function UserDashboard() {
     { title: "Availability", value: "24/7", icon: Clock, color: "text-orange-500" },
   ];
 
+  // Prevent hydration mismatches by only showing interactive stats grid on the client
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       <UserSidebar />
@@ -54,7 +56,7 @@ export default function UserDashboard() {
             <p className="text-blue-50 text-lg max-w-xl mb-8 opacity-90">
               Your vehicle is at 65% charge. There are 3 high-speed EV chargers available within 2 miles of your current location.
             </p>
-            <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl">
+            <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" suppressHydrationWarning>
               <Navigation className="mr-2 h-5 w-5" />
               Start Navigation
             </Button>
@@ -72,7 +74,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{stat.title}</p>
-                <h3 className="text-2xl font-bold font-headline mt-1 text-slate-900">{stat.value}</h3>
+                <h3 className="text-2xl font-bold font-headline mt-1 text-slate-900">{mounted ? stat.value : '...'}</h3>
               </CardContent>
             </Card>
           ))}
@@ -82,7 +84,7 @@ export default function UserDashboard() {
         <section className="mb-12">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold font-headline text-slate-900">Nearby Stations</h2>
-            <Button variant="ghost" className="text-emerald-600 font-bold hover:bg-emerald-50">
+            <Button variant="ghost" className="text-emerald-600 font-bold hover:bg-emerald-50" suppressHydrationWarning>
               View All <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
@@ -116,10 +118,10 @@ export default function UserDashboard() {
                   </p>
                   
                   <div className="flex gap-3">
-                    <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20">
+                    <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20" suppressHydrationWarning>
                       <Link href={`/stations/${station.id}`}>Book Now</Link>
                     </Button>
-                    <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200">
+                    <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
                       Rate
                     </Button>
                   </div>
@@ -162,7 +164,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-xl font-bold text-emerald-600 font-headline">82%</p>
+                  <p className="text-xl font-bold text-emerald-600 font-headline">{mounted ? '82%' : '...'}</p>
                   <p className="text-[10px] text-slate-400">12 min left</p>
                 </div>
               </div>
@@ -172,8 +174,4 @@ export default function UserDashboard() {
       </main>
     </div>
   )
-}
-
-function cn(...inputs: any[]) {
-  return inputs.filter(Boolean).join(' ')
 }

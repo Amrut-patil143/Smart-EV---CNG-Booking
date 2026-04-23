@@ -47,20 +47,16 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
-      // 1. Create User in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
-      // 2. Update display name
       await updateProfile(user, {
         displayName: `${formData.firstName} ${formData.lastName}`,
       });
 
-      // 3. Send Verification Email
       await sendEmailVerification(user);
       setIsVerificationSent(true);
 
-      // 4. Create User Profile in Firestore
       await setDoc(doc(db, 'users', user.uid), {
         id: user.uid,
         email: formData.email,
@@ -71,7 +67,6 @@ export default function RegisterPage() {
         updatedAt: serverTimestamp(),
       });
 
-      // 5. If owner, add to roles collection for DBAC
       if (role === 'owner') {
         await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
           uid: user.uid,
@@ -90,7 +85,6 @@ export default function RegisterPage() {
       });
 
     } catch (error: any) {
-      console.error(error);
       toast({
         variant: "destructive",
         title: "Registration Failed",
@@ -125,8 +119,6 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-        
-        {/* Left Side: Information */}
         <div className="hidden lg:flex flex-col justify-between p-12 bg-slate-900 text-white relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-3xl -mr-32 -mt-32" />
           <div className="absolute bottom-0 left-0 w-64 h-64 bg-secondary/10 rounded-full blur-3xl -ml-32 -mb-32" />
@@ -167,7 +159,6 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* Right Side: Form */}
         <div className="p-8 lg:p-12 bg-white">
           <div className="mb-8">
             <h2 className="text-3xl font-bold font-headline text-slate-900">Create Account</h2>

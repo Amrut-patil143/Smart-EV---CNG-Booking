@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useParams, useRouter } from 'next/navigation'
@@ -26,6 +27,7 @@ export default function StationDetailsPage() {
 
   useEffect(() => {
     setMounted(true);
+    // Initialize date only on client to match local timezone
     setDate(new Date());
   }, []);
 
@@ -42,7 +44,6 @@ export default function StationDetailsPage() {
     }
 
     setLoading(true);
-    // Simulate API call
     setTimeout(() => {
       setLoading(false);
       toast({
@@ -55,7 +56,6 @@ export default function StationDetailsPage() {
 
   const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"];
 
-  // Helper for disabling dates in the past - ensure it uses a consistent reference point
   const isDateDisabled = (day: Date) => {
     if (!mounted) return false;
     const today = new Date();
@@ -151,13 +151,17 @@ export default function StationDetailsPage() {
                 <div>
                   <label className="text-sm font-medium mb-2 block">Choose Date</label>
                   <div className="border rounded-md p-1">
-                    <Calendar
-                      mode="single"
-                      selected={date}
-                      onSelect={setDate}
-                      className="rounded-md"
-                      disabled={isDateDisabled}
-                    />
+                    {mounted ? (
+                      <Calendar
+                        mode="single"
+                        selected={date}
+                        onSelect={setDate}
+                        className="rounded-md"
+                        disabled={isDateDisabled}
+                      />
+                    ) : (
+                      <div className="h-[300px] flex items-center justify-center text-slate-400">Loading calendar...</div>
+                    )}
                   </div>
                 </div>
 
@@ -171,6 +175,7 @@ export default function StationDetailsPage() {
                         size="sm"
                         onClick={() => setSlot(s)}
                         className="text-xs"
+                        suppressHydrationWarning
                       >
                         {s}
                       </Button>
@@ -187,6 +192,7 @@ export default function StationDetailsPage() {
                     className="w-full h-12 text-lg font-bold" 
                     onClick={handleBooking}
                     disabled={loading || !mounted}
+                    suppressHydrationWarning
                   >
                     {loading ? "Confirming..." : "Book Now"}
                   </Button>
