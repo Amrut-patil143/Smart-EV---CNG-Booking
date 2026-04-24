@@ -14,13 +14,16 @@ import {
   Filter, 
   List,
   Map as MapIcon,
-  X
+  X,
+  Loader2
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { collection, query, where } from 'firebase/firestore'
 
 // Dynamically import the Map logic to isolate Leaflet.
 const MapInstance = dynamic(
@@ -32,6 +35,7 @@ const MapInstance = dynamic(
 )
 
 export default function MapPage() {
+  const db = useFirestore();
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [mounted, setMounted] = useState(false);
@@ -40,14 +44,24 @@ export default function MapPage() {
     setMounted(true);
   }, []);
 
-  // Stable station data
-  const stations = useMemo(() => [
-    { id: 1, name: 'EcoCharge Hub Central', lat: 40.7128, lng: -74.0060, type: 'EV', rating: 4.8, price: '$0.25/kWh', status: 'Available' },
-    { id: 2, name: 'FastCNG Express', lat: 40.7300, lng: -73.9950, type: 'CNG', rating: 4.5, price: '$1.15/kg', status: 'Available' },
-    { id: 3, name: 'GreenRefuel Plaza', lat: 40.7200, lng: -74.0100, type: 'BOTH', rating: 4.9, price: '$0.30/kWh', status: 'Available' },
-    { id: 4, name: 'VoltStream Station', lat: 40.7400, lng: -74.0200, type: 'EV', rating: 4.2, price: '$0.22/kWh', status: 'Full' },
-    { id: 5, name: 'Industrial Power', lat: 40.7500, lng: -73.9800, type: 'EV', rating: 4.6, price: '$0.28/kWh', status: 'Maintenance' },
-  ], []);
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'stations'), where('approvalStatus', '==', 'approved'));
+  }, [db]);
+
+  const { data: stations, isLoading } = useCollection(stationsQuery);
+
+  // Map markers expect lat/lng
+  const mapStations = useMemo(() => {
+    return stations?.map(s => ({
+      ...s,
+      lat: s.latitude,
+      lng: s.longitude,
+      price: `$${s.pricePerUnit}/unit`,
+      status: s.status || 'Available',
+      rating: 4.8 // Mock rating for UI consistency
+    })) || [];
+  }, [stations]);
 
   // Stable callback to prevent MapInstance remounts
   const handleSelectStation = useCallback((station: any) => {
@@ -63,7 +77,7 @@ export default function MapPage() {
           <>
             {/* Persistent Map Layer: Stays mounted in a stable container */}
             <div className="absolute inset-0 z-0">
-              <MapInstance stations={stations} onSelectStation={handleSelectStation} />
+              <MapInstance stations={mapStations} onSelectStation={handleSelectStation} />
             </div>
 
             {/* Top Controls Overlay */}
@@ -116,31 +130,43 @@ export default function MapPage() {
             {viewMode === 'list' && (
               <div className="absolute inset-0 z-[1002] bg-slate-50 overflow-y-auto pt-40 px-6 pb-12 animate-in fade-in duration-300">
                 <div className="max-w-4xl mx-auto space-y-4">
-                  {stations.map((station) => (
-                    <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer" onClick={() => {
-                      handleSelectStation(station);
-                      setViewMode('map');
-                    }}>
-                      <CardContent className="p-6 flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="h-16 w-16 rounded-2xl bg-slate-100 overflow-hidden">
-                            <img 
-                              src={`https://picsum.photos/seed/list-${station.id}/100/100`} 
-                              className="w-full h-full object-cover" 
-                              alt={station.name} 
-                            />
+                  {isLoading ? (
+                    <div className="flex flex-col items-center py-20 gap-4">
+                      <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+                      <p className="font-bold text-slate-400 uppercase tracking-widest text-xs">Syncing Registry...</p>
+                    </div>
+                  ) : mapStations.length === 0 ? (
+                    <div className="bg-white p-12 rounded-3xl text-center shadow-sm">
+                      <MapIcon className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+                      <p className="font-bold text-slate-500">No approved stations found.</p>
+                    </div>
+                  ) : (
+                    mapStations.map((station) => (
+                      <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer rounded-2xl bg-white overflow-hidden group" onClick={() => {
+                        handleSelectStation(station);
+                        setViewMode('map');
+                      }}>
+                        <CardContent className="p-4 flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className="h-16 w-16 rounded-xl bg-slate-100 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-500">
+                              <img 
+                                src={`https://picsum.photos/seed/${station.id}/100/100`} 
+                                className="w-full h-full object-cover" 
+                                alt={station.name} 
+                              />
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-slate-900 leading-tight">{station.name}</h4>
+                              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 mt-1">{station.type} • {station.status}</p>
+                            </div>
                           </div>
-                          <div>
-                            <h4 className="font-bold text-slate-900">{station.name}</h4>
-                            <p className="text-sm text-slate-500">{station.type} • {station.status}</p>
-                          </div>
-                        </div>
-                        <Button size="icon" variant="ghost" className="rounded-full" suppressHydrationWarning>
-                          <ChevronRight className="h-5 w-5 text-slate-300" />
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ))}
+                          <Button size="icon" variant="ghost" className="rounded-full text-slate-300" suppressHydrationWarning>
+                            <ChevronRight className="h-5 w-5" />
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    ))
+                  )}
                 </div>
               </div>
             )}
@@ -164,7 +190,7 @@ export default function MapPage() {
                 <Card className="border-none shadow-[0_32px_64px_-12px_rgba(0,0,0,0.3)] rounded-[2.5rem] overflow-hidden bg-white/95 backdrop-blur-xl">
                   <div className="h-44 relative group">
                     <img 
-                      src={`https://picsum.photos/seed/detail-${selectedStation.id}/800/400`} 
+                      src={`https://picsum.photos/seed/${selectedStation.id}/800/400`} 
                       alt={selectedStation.name}
                       className="w-full h-full object-cover"
                     />
@@ -180,8 +206,8 @@ export default function MapPage() {
                     </Button>
                     <div className="absolute bottom-4 left-6">
                       <Badge className={cn(
-                        "border-none font-bold text-white shadow-lg",
-                        selectedStation.status === 'Available' ? "bg-emerald-500" : "bg-orange-500"
+                        "border-none font-black uppercase tracking-widest text-[9px] text-white shadow-lg px-3 py-1",
+                        selectedStation.status === 'Active' || selectedStation.status === 'Available' ? "bg-emerald-500" : "bg-orange-500"
                       )}>
                         {selectedStation.status}
                       </Badge>
@@ -194,7 +220,7 @@ export default function MapPage() {
                         <h3 className="font-bold text-2xl text-slate-900 tracking-tight leading-tight">{selectedStation.name}</h3>
                         <div className="flex items-center gap-1.5 mt-2 text-slate-500 text-sm font-medium">
                           <Navigation className="h-4 w-4 text-emerald-500" />
-                          <span>0.8 miles away • Downtown</span>
+                          <span className="truncate max-w-[200px]">{selectedStation.address}</span>
                         </div>
                       </div>
                       <div className="flex items-center bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-100 text-amber-600 font-bold text-sm">
@@ -215,8 +241,8 @@ export default function MapPage() {
                     </div>
 
                     <div className="flex gap-3">
-                      <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-bold h-14 text-lg shadow-xl shadow-emerald-500/20 text-white" suppressHydrationWarning>
-                        <Link href={`/stations/st-${selectedStation.id}`}>Book Now</Link>
+                      <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-black uppercase tracking-widest text-[11px] h-14 shadow-xl shadow-emerald-500/20 text-white" suppressHydrationWarning>
+                        <Link href={`/stations/${selectedStation.id}`}>Book Now</Link>
                       </Button>
                       <Button variant="outline" className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50" suppressHydrationWarning>
                         <Navigation className="h-6 w-6 text-emerald-500" />

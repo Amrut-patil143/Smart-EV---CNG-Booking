@@ -37,7 +37,7 @@ service cloud.firestore {
 
     match /user_roles_admins/{userId} {
       allow get: if isSignedIn();
-      allow list, create, update, delete: if false; // Provisioned manually or via system setup
+      allow list, create, update, delete: if false; 
     }
 
     match /user_roles_station_owners/{userId} {
@@ -53,11 +53,12 @@ service cloud.firestore {
     }
 
     match /stations/{stationId} {
-      // Drivers only see approved stations. Owners see their own (pending or approved). Admins see all.
-      allow get, list: if isSignedIn() && (
-        isAdminRole() || 
-        (resource.data.approvalStatus == 'approved') || 
-        (isStationOwnerRole() && resource.data.ownerId == request.auth.uid)
+      // Approved stations are public. Owners see their own. Admins see all.
+      allow get, list: if (resource.data.approvalStatus == 'approved') || (
+        isSignedIn() && (
+          isAdminRole() || 
+          (resource.data.ownerId == request.auth.uid)
+        )
       );
       
       // Owners can create stations in 'pending' status.
@@ -85,7 +86,7 @@ service cloud.firestore {
       allow get, list: if isSignedIn() && (
         isAdminRole() || 
         resource.data.userId == request.auth.uid || 
-        exists(/databases/$(database)/documents/stations/$(resource.data.stationId)) // Simplified: assumes path is known
+        exists(/databases/$(database)/documents/stations/$(resource.data.stationId)) 
       );
       allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminRole());

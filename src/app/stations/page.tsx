@@ -6,18 +6,27 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Search, MapPin, Zap, Star, Filter, ChevronRight } from 'lucide-react'
-import { MOCK_STATIONS } from '@/app/lib/mock-data'
+import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon } from 'lucide-react'
 import { useState } from 'react'
 import Link from 'next/link'
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { collection, query, where } from 'firebase/firestore'
 
 export default function StationsListPage() {
+  const db = useFirestore();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'EV' | 'CNG'>('ALL');
 
-  const filteredStations = MOCK_STATIONS.filter(s => {
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'stations'), where('approvalStatus', '==', 'approved'));
+  }, [db]);
+
+  const { data: stations, isLoading } = useCollection(stationsQuery);
+
+  const filteredStations = stations?.filter(s => {
     const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          s.location.toLowerCase().includes(searchTerm.toLowerCase());
+                          s.address.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'ALL' || s.type === filterType || s.type === 'BOTH';
     return matchesSearch && matchesType;
   });
@@ -49,58 +58,70 @@ export default function StationsListPage() {
           </div>
 
           <div className="flex gap-2 pb-2 overflow-x-auto hide-scrollbar">
-            {['ALL', 'EV', 'CNG'].map((type) => (
+            {(['ALL', 'EV', 'CNG'] as const).map((type) => (
               <Button 
                 key={type}
                 variant={filterType === type ? 'default' : 'outline'}
                 className="rounded-full px-6 font-bold"
-                onClick={() => setFilterType(type as any)}
+                onClick={() => setFilterType(type)}
               >
                 {type === 'ALL' ? 'All Types' : type === 'EV' ? 'EV Charging' : 'CNG Fueling'}
               </Button>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredStations.map((station) => (
-              <Card key={station.id} className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all group rounded-[2rem]">
-                <div className="h-48 relative">
-                  <img 
-                    src={`https://picsum.photos/seed/${station.id}/800/600`} 
-                    alt={station.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute top-4 left-4">
-                    <Badge className="bg-emerald-500/90 backdrop-blur-md text-white border-none font-bold">
-                      {station.type === 'BOTH' ? 'Hybrid Hub' : station.type === 'EV' ? 'EV Power' : 'CNG Station'}
-                    </Badge>
-                  </div>
-                </div>
-                <CardContent className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-bold text-xl text-slate-900 truncate pr-2">{station.name}</h3>
-                    <div className="flex items-center text-amber-500 font-bold text-sm">
-                      <Star className="h-3 w-3 fill-amber-500 mr-1" />
-                      4.8
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-4">
+              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+              <p className="text-slate-400 font-bold animate-pulse">Syncing Network...</p>
+            </div>
+          ) : !filteredStations || filteredStations.length === 0 ? (
+            <div className="bg-white p-20 rounded-[3rem] text-center border-2 border-dashed border-slate-100">
+               <MapPin className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+               <p className="text-slate-500 font-bold">No approved stations matching your criteria.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {filteredStations.map((station) => (
+                <Card key={station.id} className="overflow-hidden border-none shadow-sm hover:shadow-2xl transition-all duration-500 group rounded-[2.5rem] bg-white">
+                  <div className="h-56 relative overflow-hidden">
+                    <img 
+                      src={`https://picsum.photos/seed/${station.id}/800/600`} 
+                      alt={station.name}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                    />
+                    <div className="absolute top-4 left-4">
+                      <Badge className="bg-white/90 backdrop-blur-md text-slate-900 border-none font-black px-4 py-1.5 uppercase tracking-widest text-[10px]">
+                        {station.type === 'BOTH' ? 'Hybrid Hub' : station.type === 'EV' ? 'EV Power' : 'CNG Station'}
+                      </Badge>
                     </div>
                   </div>
-                  <p className="text-slate-500 text-sm flex items-center gap-1 mb-6">
-                    <MapPin className="h-3 w-3 text-emerald-500" />
-                    {station.location}
-                  </p>
-                  
-                  <div className="flex gap-3">
-                    <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20">
-                      <Link href={`/stations/${station.id}`}>Book Now</Link>
-                    </Button>
-                    <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200">
-                      Details
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                  <CardContent className="p-8">
+                    <div className="flex justify-between items-start mb-4">
+                      <h3 className="font-bold text-2xl text-slate-900 tracking-tight leading-tight group-hover:text-emerald-600 transition-colors">{station.name}</h3>
+                      <div className="flex items-center text-amber-500 font-black text-sm bg-amber-50 px-2 py-1 rounded-lg">
+                        <Star className="h-3.5 w-3.5 fill-amber-500 mr-1" />
+                        4.8
+                      </div>
+                    </div>
+                    <p className="text-slate-500 text-sm flex items-center gap-2 mb-8 font-medium">
+                      <MapPin className="h-4 w-4 text-emerald-500" />
+                      {station.address}
+                    </p>
+                    
+                    <div className="flex gap-3">
+                      <Button asChild className="flex-1 bg-[#0F172A] hover:bg-emerald-600 rounded-2xl font-black uppercase tracking-widest text-[10px] h-12 shadow-xl shadow-slate-900/10 text-white transition-all duration-300">
+                        <Link href={`/stations/${station.id}`}>Book Slot</Link>
+                      </Button>
+                      <Button variant="outline" className="flex-1 rounded-2xl font-black uppercase tracking-widest text-[10px] h-12 border-slate-200 hover:bg-slate-50">
+                        View Info
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       </main>
     </div>
