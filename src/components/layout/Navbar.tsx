@@ -49,7 +49,6 @@ export function Navbar() {
     { name: 'Stations', href: '/stations', icon: MapPin },
     { name: 'Map View', href: '/map', icon: MapIcon },
     { name: 'Reservations', href: '/bookings', icon: Ticket },
-    { name: 'Host a Station', href: '/owner/dashboard', icon: Zap },
   ]
 
   if (!mounted) return null
