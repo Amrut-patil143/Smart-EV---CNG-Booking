@@ -1,3 +1,4 @@
+
 "use client"
 
 import { UserSidebar } from '@/components/layout/UserSidebar'
@@ -186,7 +187,7 @@ export default function MapPage() {
                           <div className="flex items-center gap-4">
                             <div className="h-16 w-16 rounded-xl bg-slate-100 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-500">
                               <img 
-                                src={`https://picsum.photos/seed/${station.id}/100/100`} 
+                                src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} 
                                 className="w-full h-full object-cover" 
                                 alt={station.name} 
                               />
@@ -214,6 +215,7 @@ export default function MapPage() {
                   size="icon" 
                   className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
                   onClick={handleLocateUser}
+                  suppressHydrationWarning
                 >
                   <Locate className="h-5 w-5" />
                 </Button>
@@ -226,7 +228,7 @@ export default function MapPage() {
                 <Card className="border-none shadow-[0_32px_64px_-12px_rgba(0,0,0,0.3)] rounded-[2.5rem] overflow-hidden bg-white/95 backdrop-blur-xl">
                   <div className="h-44 relative group">
                     <img 
-                      src={`https://picsum.photos/seed/${selectedStation.id}/800/400`} 
+                      src={selectedStation.imageUrl || `https://picsum.photos/seed/${selectedStation.id}/800/400`} 
                       alt={selectedStation.name}
                       className="w-full h-full object-cover"
                     />
@@ -300,3 +302,4 @@ export default function MapPage() {
       </main>
     </div>
   )
+}
