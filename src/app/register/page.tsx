@@ -45,6 +45,16 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth || !db) return;
+
+    // Strict Email Format Validation
+    if (!formData.email.toLowerCase().endsWith('@gmail.com')) {
+      toast({
+        variant: "destructive",
+        title: "Invalid Email Format",
+        description: "Only @gmail.com email addresses are permitted for registration.",
+      });
+      return;
+    }
     
     setLoading(true);
     try {
@@ -239,7 +249,7 @@ export default function RegisterPage() {
                 <Input 
                   id="email" 
                   type="email" 
-                  placeholder="john@example.com" 
+                  placeholder="john@gmail.com" 
                   required 
                   className="h-11 rounded-xl pl-10"
                   value={formData.email}
@@ -247,6 +257,7 @@ export default function RegisterPage() {
                   suppressHydrationWarning
                 />
               </div>
+              <p className="text-[10px] text-slate-400">Must end with @gmail.com.</p>
             </div>
 
             <div className="space-y-2">
