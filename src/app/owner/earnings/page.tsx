@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -56,7 +57,7 @@ export default function EarningsPage() {
               <Badge className="bg-white text-primary">This Month</Badge>
             </div>
             <p className="text-sm opacity-70 uppercase font-bold">Net Revenue</p>
-            <h3 className="text-4xl font-bold font-headline mt-1">$12,840.50</h3>
+            <h3 className="text-4xl font-bold font-headline mt-1">₹12,840.50</h3>
             <div className="flex items-center gap-1 mt-4 text-secondary font-bold text-sm">
               <TrendingUp className="h-4 w-4" />
               +15.2% from last month
@@ -85,7 +86,7 @@ export default function EarningsPage() {
               </div>
             </div>
             <p className="text-sm text-muted-foreground uppercase font-bold">Poutouts</p>
-            <h3 className="text-3xl font-bold font-headline mt-1">$8,200.00</h3>
+            <h3 className="text-3xl font-bold font-headline mt-1">₹8,200.00</h3>
             <p className="text-xs text-muted-foreground mt-1">Next: June 15th</p>
           </CardContent>
         </Card>
@@ -130,7 +131,7 @@ export default function EarningsPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-primary">+$45.20</p>
+                    <p className="font-bold text-primary">+₹45.20</p>
                     <Badge variant="outline" className="text-[10px] py-0">Success</Badge>
                   </div>
                 </div>

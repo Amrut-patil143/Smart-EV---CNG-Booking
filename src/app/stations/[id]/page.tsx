@@ -116,7 +116,7 @@ export default function StationDetailsPage() {
                     <Clock className="h-6 w-6 text-secondary" />
                   </div>
                   <p className="text-xs text-muted-foreground uppercase font-bold">Price</p>
-                  <p className="text-xl font-bold">${station.pricePerUnit}<span className="text-sm font-normal">/unit</span></p>
+                  <p className="text-xl font-bold">₹{station.pricePerUnit}<span className="text-sm font-normal">/unit</span></p>
                 </CardContent>
               </Card>
               <Card className="bg-accent border-none shadow-sm">
@@ -194,7 +194,7 @@ export default function StationDetailsPage() {
                 <div className="pt-4 border-t">
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-sm text-muted-foreground">Estimated Total</span>
-                    <span className="text-2xl font-bold font-headline text-primary">${(station.pricePerUnit * 10).toFixed(2)}</span>
+                    <span className="text-2xl font-bold font-headline text-primary">₹{(station.pricePerUnit * 10).toFixed(2)}</span>
                   </div>
                   <Button 
                     className="w-full h-12 text-lg font-bold" 

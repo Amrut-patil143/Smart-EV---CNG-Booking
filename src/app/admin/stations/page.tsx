@@ -132,7 +132,7 @@ export default function AdminStationsApprovalPage() {
                     <TableCell className="py-6">
                       <div>
                         <p className="text-sm font-bold text-slate-900">{station.totalPoints} Units</p>
-                        <p className="text-[10px] text-emerald-600 font-black tracking-widest uppercase">${station.pricePerUnit} / Unit</p>
+                        <p className="text-[10px] text-emerald-600 font-black tracking-widest uppercase">₹{station.pricePerUnit} / Unit</p>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">

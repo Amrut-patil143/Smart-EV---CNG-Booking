@@ -262,7 +262,7 @@ export default function OwnerStationsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="price">Price per Unit ($)</Label>
+                  <Label htmlFor="price">Price per Unit (₹)</Label>
                   <Input 
                     id="price" 
                     type="number" 
@@ -349,7 +349,7 @@ export default function OwnerStationsPage() {
                 </div>
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground">Price/unit</span>
-                  <span className="font-bold text-primary">${station.pricePerUnit}</span>
+                  <span className="font-bold text-primary">₹{station.pricePerUnit}</span>
                 </div>
               </CardContent>
               <CardFooter className="bg-muted/20 border-t flex gap-2 p-3">

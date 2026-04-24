@@ -53,7 +53,7 @@ export default function OwnerDashboardPage() {
     { title: "Total Bookings", value: "48", icon: Ticket, sub: "Today", trend: "+12%" },
     { title: "Active Sessions", value: "3", icon: Activity, sub: "Running now", trend: "+1" },
     { title: "Available Units", value: "12 / 24", icon: Zap, sub: "50% occupied", trend: "0%" },
-    { title: "Today's Earnings", value: "$420.50", icon: DollarSign, sub: "Real-time", trend: "+8.5%" },
+    { title: "Today's Earnings", value: "₹420.50", icon: DollarSign, sub: "Real-time", trend: "+8.5%" },
   ];
 
   const handleAiPrediction = async () => {

@@ -57,7 +57,7 @@ export default function MapPage() {
       ...s,
       lat: s.latitude,
       lng: s.longitude,
-      price: `$${s.pricePerUnit}/unit`,
+      price: `₹${s.pricePerUnit}/unit`,
       status: s.status || 'Available',
       rating: 4.8 // Mock rating for UI consistency
     })) || [];

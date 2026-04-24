@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Navbar } from '@/components/layout/Navbar'
@@ -110,7 +111,7 @@ export default function BookingsPage() {
                             </div>
                             
                             <div className="text-right flex flex-col items-end">
-                              <p className="text-2xl font-black text-slate-900 font-headline">${station?.price ? (station.price * 12).toFixed(2) : '0.00'}</p>
+                              <p className="text-2xl font-black text-slate-900 font-headline">₹{station?.price ? (station.price * 12).toFixed(2) : '0.00'}</p>
                               <p className="text-xs font-bold text-slate-400 uppercase tracking-tighter">Estimated Total</p>
                             </div>
                           </div>
