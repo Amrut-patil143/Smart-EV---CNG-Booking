@@ -9,12 +9,10 @@ import {
   MapPin, 
   Activity, 
   DollarSign, 
-  Zap, 
   AlertTriangle,
-  TrendingUp,
   MoreHorizontal,
-  ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  Loader2
 } from 'lucide-react'
 import { 
   CartesianGrid, 
@@ -26,6 +24,9 @@ import {
   Area
 } from 'recharts'
 import { useState, useEffect } from 'react'
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { collection } from 'firebase/firestore'
+import { cn } from '@/lib/utils'
 
 const revenueData = [
   { name: 'Mon', revenue: 4000 },
@@ -39,19 +40,46 @@ const revenueData = [
 
 export default function AdminDashboardPage() {
   const [mounted, setMounted] = useState(false);
+  const db = useFirestore();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const usersQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'users');
+  }, [db]);
+
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'stations');
+  }, [db]);
+
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'bookings');
+  }, [db]);
+
+  const { data: users, isLoading: isUsersLoading } = useCollection(usersQuery);
+  const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+  const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
   const stats = [
-    { title: "Network Users", value: "2,543", icon: Users, trend: "+12.5%", color: "text-blue-500", bg: "bg-blue-50" },
-    { title: "Online Stations", value: "142", icon: MapPin, trend: "+4.2%", color: "text-emerald-500", bg: "bg-emerald-50" },
-    { title: "Total Revenue", value: "$42,850", icon: DollarSign, trend: "+18.3%", color: "text-purple-500", bg: "bg-purple-50" },
-    { title: "Active Slots", value: "84", icon: Activity, trend: "+6", color: "text-orange-500", bg: "bg-orange-50" },
+    { title: "Network Users", value: users?.length?.toString() || "0", icon: Users, trend: "+12.5%", color: "text-blue-500", bg: "bg-blue-50" },
+    { title: "Online Stations", value: stations?.length?.toString() || "0", icon: MapPin, trend: "+4.2%", color: "text-emerald-500", bg: "bg-emerald-50" },
+    { title: "Total Revenue", value: `₹${((bookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, trend: "+18.3%", color: "text-purple-500", bg: "bg-purple-50" },
+    { title: "Active Bookings", value: bookings?.filter(b => b.status === 'Upcoming' || b.status === 'Checked-in').length.toString() || "0", icon: Activity, trend: "+6", color: "text-orange-500", bg: "bg-orange-50" },
   ];
 
-  if (!mounted) return <div className="animate-pulse bg-slate-100 h-screen rounded-3xl" />;
+  if (!mounted || isUsersLoading || isStationsLoading || isBookingsLoading) {
+    return (
+      <div className="min-h-[80vh] flex flex-col items-center justify-center gap-6">
+        <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
+        <p className="font-black uppercase tracking-widest text-xs text-slate-300">Synchronizing Global Ledger...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-12 animate-in fade-in duration-700">
@@ -68,7 +96,7 @@ export default function AdminDashboardPage() {
             Export Logs
           </Button>
           <Button className="rounded-2xl h-12 px-6 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
-            System Reboot
+            System Maintenance
           </Button>
         </div>
       </div>
@@ -145,9 +173,9 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="p-10 pt-0 space-y-6">
             {[
-              { type: 'Station Offline', detail: 'VoltStream Riverside (#st-3)', time: '12m ago', severity: 'High' },
-              { type: 'Payment Delay', detail: 'Gateway Latency Detected', time: '45m ago', severity: 'Med' },
-              { type: 'Capacity Alert', detail: 'EcoCharge Hub Central at 95%', time: '1h ago', severity: 'Low' },
+              { type: 'Identity Verification', detail: 'New Owner Registered', time: 'Just now', severity: 'Info' },
+              { type: 'System Audit', detail: 'Security Rules Deployed', time: '12m ago', severity: 'Med' },
+              { type: 'Network Sync', detail: 'Live Grid Optimal', time: '1h ago', severity: 'Low' },
             ].map((alert, i) => (
               <div key={i} className="bg-white/5 border border-white/5 p-5 rounded-3xl space-y-3">
                 <div className="flex justify-between items-center">
@@ -168,8 +196,4 @@ export default function AdminDashboardPage() {
       </div>
     </div>
   )
-}
-
-function cn(...inputs: any[]) {
-  return inputs.filter(Boolean).join(' ');
 }

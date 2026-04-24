@@ -87,7 +87,8 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid || 
         isStationOwnerRole()
       );
-      allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
+      // Allow any signed-in user to create their own booking
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminRole());
       allow delete: if isAdminRole();
     }

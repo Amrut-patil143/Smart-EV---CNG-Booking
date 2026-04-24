@@ -4,77 +4,123 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Activity, User, Zap, Clock, MoreVertical, StopCircle } from 'lucide-react'
+import { Activity, User, Zap, Clock, StopCircle, Loader2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { MOCK_SESSIONS } from '@/app/lib/mock-data'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
+import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { useToast } from '@/hooks/use-toast'
 
 export default function OwnerSessionsPage() {
   const [mounted, setMounted] = useState(false);
+  const db = useFirestore();
+  const { user } = useUser();
+  const { toast } = useToast();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) return null;
+  const activeSessionsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    // For MVP, we'll fetch all 'Checked-in' sessions. 
+    // In production, we'd filter by the owner's station IDs.
+    return query(collection(db, 'bookings'), where('status', '==', 'Checked-in'));
+  }, [db]);
+
+  const { data: sessions, isLoading } = useCollection(activeSessionsQuery);
+
+  const handleEndSession = async (id: string) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, 'bookings', id), {
+        status: 'Completed',
+        updatedAt: serverTimestamp(),
+        checkOutTime: new Date().toISOString()
+      });
+      toast({ title: "Session Completed", description: "Energy delivery finalized." });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error ending session" });
+    }
+  };
+
+  if (!mounted) return <div className="p-8 bg-slate-50 min-h-screen animate-pulse rounded-[3rem]" />;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12 animate-in fade-in duration-700">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold font-headline text-primary">Active Sessions</h1>
-          <p className="text-muted-foreground">Real-time monitoring of energy delivery</p>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Active Deliveries</h1>
+          <p className="text-slate-500 mt-2 text-lg">Real-time monitoring of energy delivery units</p>
         </div>
-        <Button variant="outline" className="rounded-xl">History</Button>
+        <Button variant="outline" className="rounded-2xl h-12 px-6 font-bold border-slate-200 bg-white">
+          Session History
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {MOCK_SESSIONS.map((session) => (
-          <Card key={session.id} className="border-none shadow-sm relative overflow-hidden group">
-            <div className="absolute top-0 left-0 w-1 h-full bg-secondary group-hover:w-2 transition-all" />
-            <CardHeader className="pb-2">
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-secondary animate-pulse" />
-                  <CardTitle className="text-lg font-headline">{session.point}</CardTitle>
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-4">
+          <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+          <p className="text-xs font-black uppercase tracking-widest text-slate-300">Syncing Live Grid...</p>
+        </div>
+      ) : (sessions || []).length === 0 ? (
+        <div className="p-32 text-center bg-white rounded-[3rem] border-2 border-dashed border-slate-100">
+           <Activity className="h-12 w-12 text-slate-100 mx-auto mb-6" />
+           <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No active energy delivery sessions</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {sessions?.map((session) => (
+            <Card key={session.id} className="border-none shadow-sm hover:shadow-xl transition-all duration-500 rounded-[2.5rem] bg-white group overflow-hidden relative">
+              <div className="absolute top-0 left-0 w-2 h-full bg-emerald-500" />
+              <CardHeader className="p-10 pb-4">
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-3">
+                    <Activity className="h-5 w-5 text-emerald-500 animate-pulse" />
+                    <CardTitle className="text-xl font-bold font-headline">{session.type} Charging Point</CardTitle>
+                  </div>
+                  <Badge className="bg-emerald-500 text-white border-none font-black text-[9px] px-4 py-1.5 uppercase tracking-widest">Live</Badge>
                 </div>
-                <Badge className="bg-secondary text-white">Live</Badge>
-              </div>
-              <CardDescription>Session ID: {session.id}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 bg-slate-50 rounded-xl">
-                  <p className="text-[10px] font-black uppercase text-slate-400">User</p>
-                  <p className="font-bold flex items-center gap-2 mt-1">
-                    <User className="h-3 w-3" /> {session.userName}
-                  </p>
+                <CardDescription className="text-slate-400 font-bold text-[10px] uppercase tracking-tighter">Reservation: #{session.uniqueBookingId}</CardDescription>
+              </CardHeader>
+              <CardContent className="p-10 pt-0 space-y-8">
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Consumer</p>
+                    <p className="font-bold flex items-center gap-2 text-slate-900">
+                      <User className="h-4 w-4 text-emerald-500" /> User {session.userId.substring(0, 5)}
+                    </p>
+                  </div>
+                  <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Uptime</p>
+                    <p className="font-bold flex items-center gap-2 text-slate-900">
+                      <Clock className="h-4 w-4 text-emerald-500" /> Active
+                    </p>
+                  </div>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl">
-                  <p className="text-[10px] font-black uppercase text-slate-400">Duration</p>
-                  <p className="font-bold flex items-center gap-2 mt-1">
-                    <Clock className="h-3 w-3" /> 24m 12s
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-4 border-t">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Zap className="h-5 w-5 text-primary" />
+                <div className="flex items-center justify-between pt-8 border-t border-slate-50">
+                  <div className="flex items-center gap-4">
+                    <div className="h-14 w-14 rounded-2xl bg-emerald-50 flex items-center justify-center shadow-inner">
+                      <Zap className="h-7 w-7 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Current Power</p>
+                      <p className="text-2xl font-black text-emerald-600 font-headline">Fast Charge</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-400">Current Power</p>
-                    <p className="font-black text-primary">22.4 kW</p>
-                  </div>
+                  <Button 
+                    variant="destructive" 
+                    className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-red-500/10"
+                    onClick={() => handleEndSession(session.id)}
+                  >
+                    <StopCircle className="mr-2 h-5 w-5" /> Terminate
+                  </Button>
                 </div>
-                <Button variant="destructive" size="sm" className="rounded-full">
-                  <StopCircle className="mr-2 h-4 w-4" /> End
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
