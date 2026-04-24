@@ -7,15 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
-import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2, AlertCircle } from 'lucide-react'
+import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2, AlertCircle, Car } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
-import { useFirestore, useDoc, useMemoFirebase, useUser } from '@/firebase'
+import { useFirestore, useDoc, useMemoFirebase, useUser, useCollection } from '@/firebase'
 import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore'
 import { errorEmitter } from '@/firebase/error-emitter'
 import { FirestorePermissionError } from '@/firebase/errors'
 import { cn } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export default function StationDetailsPage() {
   const { id } = useParams();
@@ -30,9 +31,17 @@ export default function StationDetailsPage() {
   }, [db, id]);
 
   const { data: station, isLoading } = useDoc(stationRef);
+
+  const vehiclesQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'users', user.uid, 'vehicles');
+  }, [db, user]);
+
+  const { data: vehicles, isLoading: isVehiclesLoading } = useCollection(vehiclesQuery);
   
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [slot, setSlot] = useState<string>("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
   const [bookingLoading, setBookingLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -44,10 +53,10 @@ export default function StationDetailsPage() {
   if (!station) return <div className="min-h-screen flex items-center justify-center bg-slate-50 font-bold text-slate-400">Station not found</div>;
 
   const handleBooking = async () => {
-    if (!slot || !date || !db || !user) {
+    if (!slot || !date || !db || !user || !selectedVehicleId) {
       toast({
         title: "Selection Required",
-        description: "Please select both a date and a time slot to continue.",
+        description: "Please complete all steps including vehicle selection to continue.",
         variant: "destructive"
       });
       return;
@@ -63,6 +72,7 @@ export default function StationDetailsPage() {
       userId: user.uid,
       stationId: station.id,
       slotId: slot.replace(/\s/g, '-').toLowerCase(),
+      vehicleId: selectedVehicleId,
       uniqueBookingId: uniqueId,
       qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${uniqueId}`,
       status: 'Upcoming',
@@ -188,7 +198,7 @@ export default function StationDetailsPage() {
                 <CardTitle className="font-headline text-2xl font-black text-slate-900">Reserve Unit</CardTitle>
                 <CardDescription className="font-medium text-slate-500">Configure your energy window below</CardDescription>
               </CardHeader>
-              <CardContent className="p-10 space-y-10">
+              <CardContent className="p-10 space-y-8">
                 <div className="space-y-4">
                   <div className="flex justify-between items-center">
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 1: Calendar Date</label>
@@ -238,6 +248,39 @@ export default function StationDetailsPage() {
                   </div>
                 </div>
 
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 3: Select Vehicle</label>
+                  </div>
+                  {isVehiclesLoading ? (
+                    <div className="flex justify-center h-12"><Loader2 className="animate-spin text-primary" /></div>
+                  ) : !vehicles || vehicles.length === 0 ? (
+                    <div className="p-6 bg-red-50 rounded-[1.5rem] border border-red-100 text-center">
+                       <Car className="h-6 w-6 text-red-400 mx-auto mb-2" />
+                       <p className="text-[10px] font-black uppercase tracking-widest text-red-600">No vehicles registered</p>
+                       <Button asChild variant="link" className="h-auto p-0 mt-1 text-[10px] font-bold text-red-500">
+                          <Link href="/profile">Add vehicle in Profile</Link>
+                       </Button>
+                    </div>
+                  ) : (
+                    <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
+                      <SelectTrigger className="h-14 rounded-2xl border-slate-200 bg-slate-50 px-6 font-bold shadow-inner">
+                        <SelectValue placeholder="Choose a vehicle" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl">
+                        {vehicles.map((v) => (
+                          <SelectItem key={v.id} value={v.id} className="rounded-xl py-3">
+                            <div className="flex items-center gap-2">
+                               <span className="font-black">{v.vehicleNumber}</span>
+                               <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">({v.type})</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
                 <div className="pt-10 border-t border-slate-100">
                   <div className="flex justify-between items-end mb-8">
                     <div>
@@ -249,22 +292,22 @@ export default function StationDetailsPage() {
                     </div>
                   </div>
 
-                  {!date || !slot ? (
+                  {!date || !slot || !selectedVehicleId ? (
                     <div className="mb-6 p-4 bg-amber-50 rounded-2xl flex items-center gap-3 border border-amber-100/50">
                       <AlertCircle className="h-5 w-5 text-amber-500" />
-                      <p className="text-[11px] font-bold text-amber-600 uppercase tracking-tight">Complete steps 1 & 2 to unlock reservation</p>
+                      <p className="text-[11px] font-bold text-amber-600 uppercase tracking-tight">Complete steps 1, 2 & 3 to unlock reservation</p>
                     </div>
                   ) : null}
 
                   <Button 
                     className={cn(
                       "w-full h-18 text-xl font-black rounded-[1.5rem] transition-all duration-500 uppercase tracking-[0.15em]",
-                      !date || !slot 
+                      !date || !slot || !selectedVehicleId
                         ? "bg-slate-100 text-slate-300 cursor-not-allowed" 
                         : "bg-[#0F172A] hover:bg-emerald-600 text-white shadow-2xl shadow-slate-900/20"
                     )}
                     onClick={handleBooking}
-                    disabled={bookingLoading || !date || !slot}
+                    disabled={bookingLoading || !date || !slot || !selectedVehicleId}
                   >
                     {bookingLoading ? (
                       <Loader2 className="h-7 w-7 animate-spin" />

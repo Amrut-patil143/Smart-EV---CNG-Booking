@@ -7,12 +7,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { useUser, useFirestore } from '@/firebase'
-import { User, Mail, Shield, Bell, Settings, Loader2, Save, Trash2, Phone } from 'lucide-react'
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { User, Mail, Shield, Loader2, Save, Trash2, Phone, Car, Plus, Badge as BadgeIcon } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, getDoc, updateDoc, serverTimestamp, setDoc, deleteDoc, collection, query, where, orderBy } from 'firebase/firestore'
 import { updateProfile } from 'firebase/auth'
 import { useToast } from '@/hooks/use-toast'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
@@ -28,6 +31,14 @@ export default function ProfilePage() {
     email: '',
     role: ''
   });
+
+  // Vehicle form state
+  const [vehicleForm, setVehicleForm] = useState({
+    vehicleNumber: '',
+    type: 'Car',
+    fuelType: 'EV'
+  });
+  const [addingVehicle, setAddingVehicle] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -54,18 +65,30 @@ export default function ProfilePage() {
     fetchProfile();
   }, [user, db]);
 
+  const vehiclesQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'users', user.uid, 'vehicles');
+  }, [db, user]);
+
+  const { data: vehicles, isLoading: isVehiclesLoading } = useCollection(vehiclesQuery);
+
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(collection(db, 'bookings'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+  }, [db, user]);
+
+  const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !db) return;
 
     setLoading(true);
     try {
-      // 1. Update Firebase Auth Profile (Display Name)
       await updateProfile(user, {
         displayName: `${profileData.firstName} ${profileData.lastName}`
       });
 
-      // 2. Update Firestore document
       const userRef = doc(db, 'users', user.uid);
       await updateDoc(userRef, {
         firstName: profileData.firstName,
@@ -89,6 +112,38 @@ export default function ProfilePage() {
     }
   };
 
+  const handleAddVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !db) return;
+
+    setAddingVehicle(true);
+    try {
+      const vehicleId = doc(collection(db, 'users', user.uid, 'vehicles')).id;
+      await setDoc(doc(db, 'users', user.uid, 'vehicles', vehicleId), {
+        id: vehicleId,
+        userId: user.uid,
+        ...vehicleForm,
+        createdAt: serverTimestamp()
+      });
+      setVehicleForm({ vehicleNumber: '', type: 'Car', fuelType: 'EV' });
+      toast({ title: "Vehicle Registered", description: "Successfully added to your profile." });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Action Failed", description: error.message });
+    } finally {
+      setAddingVehicle(false);
+    }
+  };
+
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    if (!user || !db) return;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'vehicles', vehicleId));
+      toast({ title: "Vehicle Removed" });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Action Failed" });
+    }
+  };
+
   if (isUserLoading || fetchingProfile) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-4">
@@ -98,169 +153,199 @@ export default function ProfilePage() {
     );
   }
 
-  if (!user) {
-    return null; // Redirects handled by layout logic usually
-  }
+  if (!user) return null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Navbar />
-      <main className="flex-1 container px-4 py-12 mx-auto max-w-5xl">
-        <div className="mb-12 animate-in fade-in slide-in-from-bottom-5 duration-700">
-           <div className="flex items-center gap-2 mb-2">
-             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Identity Control</span>
+      <main className="flex-1 container px-4 py-12 mx-auto max-w-7xl">
+        <div className="mb-12 text-center animate-in fade-in slide-in-from-bottom-5 duration-700">
+          <div className="flex items-center justify-center gap-3 mb-3">
+             <User className="h-8 w-8 text-primary" />
+             <h1 className="text-5xl font-bold font-headline text-slate-900 tracking-tighter">My Profile</h1>
           </div>
-          <h1 className="text-4xl lg:text-5xl font-bold font-headline text-slate-900 tracking-tight">Account Profile</h1>
-          <p className="text-slate-500 mt-2 text-lg font-medium">Manage your personal credentials and platform role.</p>
+          <p className="text-slate-500 text-xl font-medium">Manage your account and vehicles</p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 animate-in fade-in duration-1000">
-          <div className="lg:col-span-4 space-y-6">
-            <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden group">
-              <div className="h-28 bg-gradient-to-r from-emerald-500 to-blue-600 relative overflow-hidden">
-                 <div className="absolute inset-0 bg-black/10" />
-                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16" />
-              </div>
-              <CardContent className="pt-0 pb-10 text-center -mt-14 relative">
-                <Avatar className="h-28 w-28 mx-auto mb-6 border-[8px] border-white shadow-2xl rounded-[2.5rem] transition-transform group-hover:scale-105 duration-500">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+          {/* Profile Information Column */}
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden h-full">
+            <CardHeader className="bg-primary/10 p-8 flex flex-row items-center gap-4 border-b border-primary/5">
+              <User className="h-6 w-6 text-primary" />
+              <CardTitle className="text-xl font-bold font-headline text-primary">Profile Information</CardTitle>
+            </CardHeader>
+            <CardContent className="p-8 space-y-8">
+              <div className="flex flex-col items-center mb-8">
+                <Avatar className="h-32 w-32 mb-6 border-[8px] border-white shadow-2xl rounded-[3rem]">
                   <AvatarImage src={user?.photoURL || ""} />
-                  <AvatarFallback className="text-3xl font-black bg-slate-50 text-slate-300 rounded-[2rem]">
-                    {profileData.firstName?.charAt(0) || user?.email?.charAt(0) || "U"}
+                  <AvatarFallback className="text-4xl font-black bg-slate-50 text-slate-300">
+                    {profileData.firstName?.charAt(0) || "U"}
                   </AvatarFallback>
                 </Avatar>
-                <div className="px-6">
-                  <h3 className="font-bold text-2xl text-slate-900 tracking-tight leading-tight">{profileData.firstName} {profileData.lastName}</h3>
-                  <p className="text-xs font-bold text-slate-400 truncate mb-8">{user?.email}</p>
-                  
-                  <div className="inline-flex items-center gap-2 px-5 py-2 bg-emerald-50 rounded-2xl border border-emerald-100 mb-10">
-                    <Shield className="h-3.5 w-3.5 text-emerald-600" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">{profileData.role?.replace('_', ' ')} Access</span>
-                  </div>
-                  
-                  <Button variant="outline" className="w-full rounded-2xl h-14 font-black uppercase tracking-widest text-[10px] border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 shadow-inner">
-                    Configure Avatar
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{profileData.firstName} {profileData.lastName}</h3>
+                <p className="text-sm font-medium text-slate-400">{user.email}</p>
+              </div>
 
-            <div className="bg-white rounded-[2.5rem] p-4 shadow-sm border border-slate-50 space-y-2">
-              {[
-                { name: 'Personal Details', icon: User, active: true },
-                { name: 'Security Hub', icon: Shield, active: false },
-                { name: 'Alert Settings', icon: Bell, active: false },
-                { name: 'System Config', icon: Settings, active: false },
-              ].map((item) => (
-                <button
-                  key={item.name}
-                  className={`w-full flex items-center justify-between px-6 py-4 rounded-[1.5rem] text-[11px] font-black uppercase tracking-widest transition-all group ${
-                    item.active 
-                      ? 'bg-[#0F172A] text-white shadow-2xl shadow-slate-900/20' 
-                      : 'text-slate-400 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
+              <form onSubmit={handleUpdate} className="space-y-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">First Name</Label>
+                  <Input 
+                    value={profileData.firstName} 
+                    onChange={e => setProfileData({...profileData, firstName: e.target.value})}
+                    className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white px-5 font-bold" 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Last Name</Label>
+                  <Input 
+                    value={profileData.lastName} 
+                    onChange={e => setProfileData({...profileData, lastName: e.target.value})}
+                    className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white px-5 font-bold" 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number</Label>
+                  <Input 
+                    value={profileData.phoneNumber} 
+                    onChange={e => setProfileData({...profileData, phoneNumber: e.target.value})}
+                    className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white px-5 font-bold" 
+                  />
+                </div>
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20"
                 >
-                  <div className="flex items-center gap-4">
-                    <item.icon className={`h-4 w-4 ${item.active ? 'text-emerald-400' : 'text-slate-300 group-hover:text-slate-600'}`} />
-                    {item.name}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-8 space-y-8">
-            <form onSubmit={handleUpdate}>
-              <Card className="border-none shadow-sm rounded-[3rem] bg-white overflow-hidden">
-                <CardHeader className="p-10 pb-4 bg-slate-50/30">
-                  <CardTitle className="font-headline text-3xl font-black text-slate-900 tracking-tight">Identity Details</CardTitle>
-                  <CardDescription className="text-slate-500 font-medium text-lg">Update your secure profile identity on the network.</CardDescription>
-                </CardHeader>
-                <CardContent className="p-10 space-y-10">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-3">
-                      <Label htmlFor="firstName" className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Legal First Name</Label>
-                      <Input 
-                        id="firstName" 
-                        value={profileData.firstName} 
-                        onChange={(e) => setProfileData({...profileData, firstName: e.target.value})}
-                        className="h-14 rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-6 font-bold text-slate-900 text-lg shadow-inner" 
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="lastName" className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Legal Last Name</Label>
-                      <Input 
-                        id="lastName" 
-                        value={profileData.lastName} 
-                        onChange={(e) => setProfileData({...profileData, lastName: e.target.value})}
-                        className="h-14 rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-6 font-bold text-slate-900 text-lg shadow-inner" 
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-3">
-                      <Label htmlFor="email" className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Account Entity</Label>
-                      <div className="relative">
-                         <Mail className="absolute left-6 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-300" />
-                         <Input 
-                           id="email" 
-                           type="email" 
-                           value={profileData.email} 
-                           disabled 
-                           className="h-14 rounded-2xl border-none bg-slate-100/50 pl-14 pr-6 font-bold text-slate-400 cursor-not-allowed text-lg" 
-                         />
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="phoneNumber" className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Secure Mobile Node</Label>
-                      <div className="relative">
-                         <Phone className="absolute left-6 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-300" />
-                         <Input 
-                           id="phoneNumber" 
-                           placeholder="Enter phone number"
-                           value={profileData.phoneNumber} 
-                           onChange={(e) => setProfileData({...profileData, phoneNumber: e.target.value})}
-                           className="h-14 rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 pl-14 pr-6 font-bold text-slate-900 text-lg shadow-inner" 
-                         />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-10 border-t border-slate-50">
-                    <Button 
-                      type="submit"
-                      disabled={loading} 
-                      className="rounded-2xl h-16 px-12 font-black uppercase tracking-[0.2em] text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl shadow-emerald-500/30 transition-all hover:scale-[1.02]"
-                    >
-                      {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : <><Save className="mr-3 h-5 w-5" /> Sync Profile Changes</>}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </form>
-
-            <Card className="border-none shadow-sm rounded-[3rem] bg-[#0F172A] text-white overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
-              <CardHeader className="p-12 relative">
-                <CardTitle className="font-headline text-3xl font-black flex items-center gap-4">
-                  <Shield className="h-8 w-8 text-red-500" />
-                  Terminal Access Control
-                </CardTitle>
-                <CardDescription className="text-slate-400 text-lg font-medium mt-2">Irreversible account termination logic.</CardDescription>
-              </CardHeader>
-              <CardContent className="p-12 pt-0 relative space-y-10">
-                <div className="p-8 bg-white/5 rounded-[2rem] border border-white/5 shadow-inner">
-                   <p className="text-lg leading-relaxed text-slate-300 font-medium">
-                     Deleting your account will purge your entire reservation history, grid identity, and station mapping (if applicable) from the ChargeConnect global ledger.
-                   </p>
-                </div>
-                <Button variant="destructive" className="rounded-2xl h-16 px-10 font-black uppercase tracking-[0.2em] text-[11px] bg-red-600/90 hover:bg-red-600 shadow-2xl shadow-red-900/30">
-                  <Trash2 className="mr-3 h-5 w-5" /> Deactivate Grid Account
+                  {loading ? <Loader2 className="animate-spin" /> : "Edit Profile"}
                 </Button>
-              </CardContent>
-            </Card>
-          </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* My Vehicles Column */}
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden h-full">
+            <CardHeader className="bg-primary/10 p-8 flex flex-row items-center gap-4 border-b border-primary/5">
+              <Car className="h-6 w-6 text-primary" />
+              <CardTitle className="text-xl font-bold font-headline text-primary">My Vehicles</CardTitle>
+            </CardHeader>
+            <CardContent className="p-8 space-y-8">
+              <div className="space-y-4">
+                {isVehiclesLoading ? (
+                  <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>
+                ) : vehicles?.length === 0 ? (
+                  <div className="text-center py-10 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
+                    <Car className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">No vehicles added</p>
+                  </div>
+                ) : (
+                  vehicles?.map((vehicle) => (
+                    <div key={vehicle.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between group hover:bg-white hover:shadow-lg transition-all duration-300">
+                      <div>
+                        <p className="text-lg font-black text-slate-900 tracking-tighter">{vehicle.vehicleNumber}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{vehicle.type}</span>
+                          <span className="h-1 w-1 rounded-full bg-slate-300" />
+                          <Badge variant="outline" className="h-5 px-2 text-[8px] font-black bg-white border-primary/20 text-primary uppercase">
+                            {vehicle.fuelType}
+                          </Badge>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-10 w-10 rounded-full text-red-400 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => handleDeleteVehicle(vehicle.id)}
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-8 border-t border-slate-100">
+                <p className="text-xs font-black uppercase tracking-widest text-primary mb-6 flex items-center gap-2">
+                  <Plus className="h-3 w-3" /> Add New Vehicle
+                </p>
+                <form onSubmit={handleAddVehicle} className="space-y-4">
+                  <Input 
+                    placeholder="Vehicle Number (e.g., KA 23 DH 2342)" 
+                    required
+                    value={vehicleForm.vehicleNumber}
+                    onChange={e => setVehicleForm({...vehicleForm, vehicleNumber: e.target.value})}
+                    className="h-12 rounded-xl border-slate-200 bg-white shadow-sm"
+                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <Select value={vehicleForm.type} onValueChange={v => setVehicleForm({...vehicleForm, type: v})}>
+                      <SelectTrigger className="h-12 rounded-xl border-slate-200">
+                        <SelectValue placeholder="Vehicle Type" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {['Car', 'Bike', 'Auto', 'Other'].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={vehicleForm.fuelType} onValueChange={v => setVehicleForm({...vehicleForm, fuelType: v})}>
+                      <SelectTrigger className="h-12 rounded-xl border-slate-200">
+                        <SelectValue placeholder="Fuel Type" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {['EV', 'CNG'].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button 
+                    type="submit" 
+                    disabled={addingVehicle} 
+                    className="w-full h-14 rounded-2xl bg-[#0EA5E9] hover:bg-sky-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-sky-500/20"
+                  >
+                    {addingVehicle ? <Loader2 className="animate-spin" /> : "Add Vehicle"}
+                  </Button>
+                </form>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Booking History Column */}
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden h-full">
+            <CardHeader className="bg-primary/10 p-8 flex flex-row items-center gap-4 border-b border-primary/5">
+              <Plus className="h-6 w-6 text-primary rotate-45" />
+              <CardTitle className="text-xl font-bold font-headline text-primary">Booking History</CardTitle>
+            </CardHeader>
+            <CardContent className="p-8">
+               <div className="space-y-4 max-h-[800px] overflow-y-auto pr-2 hide-scrollbar">
+                  {isBookingsLoading ? (
+                    <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>
+                  ) : !bookings || bookings.length === 0 ? (
+                    <p className="text-center text-slate-400 text-xs font-black uppercase tracking-widest py-10">No bookings yet</p>
+                  ) : (
+                    bookings.map((booking) => (
+                      <div key={booking.id} className="p-6 rounded-2xl bg-white border border-slate-100 shadow-sm hover:border-primary/20 transition-all">
+                        <div className="flex justify-between items-start mb-4">
+                           <div>
+                              <p className="font-black text-slate-900">{profileData.firstName}</p>
+                              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                                {new Date(booking.dateTime).toLocaleDateString()} | {new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                              </p>
+                           </div>
+                           <Badge className={cn(
+                             "rounded-full px-3 py-1 font-black text-[8px] uppercase tracking-widest border-none",
+                             booking.status === 'Completed' ? "bg-emerald-500 text-white" :
+                             booking.status === 'Cancelled' ? "bg-red-500 text-white" : "bg-primary text-white"
+                           )}>
+                             {booking.status}
+                           </Badge>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-300 uppercase tracking-widest border-t border-slate-50 pt-4">
+                           <span>#{booking.uniqueBookingId}</span>
+                           <span className="h-1 w-1 rounded-full bg-slate-200" />
+                           <span>{booking.type} UNIT</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+               </div>
+            </CardContent>
+          </Card>
         </div>
       </main>
     </div>

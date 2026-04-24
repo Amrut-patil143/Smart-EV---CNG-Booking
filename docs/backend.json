@@ -54,6 +54,21 @@
         "updatedAt"
       ]
     },
+    "Vehicle": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Vehicle",
+      "type": "object",
+      "description": "Represents a vehicle owned by a user.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "vehicleNumber": { "type": "string" },
+        "type": { "type": "string", "enum": ["Car", "Bike", "Auto", "Other"] },
+        "fuelType": { "type": "string", "enum": ["EV", "CNG"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "vehicleNumber", "type", "fuelType"]
+    },
     "Station": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Station",
@@ -221,6 +236,10 @@
           "type": "string",
           "description": "Slot booked."
         },
+        "vehicleId": {
+          "type": "string",
+          "description": "Vehicle used for this booking."
+        },
         "uniqueBookingId": {
           "type": "string",
           "description": "Human-readable ID."
@@ -293,6 +312,20 @@
               "name": "userId",
               "description": "Firebase UID."
             }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/vehicles/{vehicleId}",
+        "definition": {
+          "entityName": "Vehicle",
+          "schema": {
+            "$ref": "#/backend/entities/Vehicle"
+          },
+          "description": "User vehicles.",
+          "params": [
+            { "name": "userId" },
+            { "name": "vehicleId" }
           ]
         }
       },
