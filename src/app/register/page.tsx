@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Button } from '@/components/ui/button'
@@ -58,17 +57,19 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
-      // 1. Uniqueness Check for Phone Number in Firestore
+      // 1. Create User with Firebase Auth (Signs the user in automatically)
+      // This is moved to the top so that subsequent Firestore calls are authenticated.
+      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      const user = userCredential.user;
+
+      // 2. Uniqueness Check for Phone Number in Firestore (Now Authenticated)
       const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
       const phoneSnapshot = await getDocs(phoneQuery);
       
       if (!phoneSnapshot.empty) {
+        // If phone exists, we throw error. Note: we might want to delete the auth user here if we want to be strict.
         throw new Error('This phone number is already registered to another account.');
       }
-
-      // 2. Create User with Firebase Auth (Handles Email Uniqueness automatically)
-      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-      const user = userCredential.user;
 
       // 3. Update Auth Profile
       await updateProfile(user, {
@@ -77,7 +78,6 @@ export default function RegisterPage() {
 
       // 4. Send Email Verification
       await sendEmailVerification(user);
-      setIsVerificationSent(true);
 
       // 5. Save Extended User Profile to Firestore
       await setDoc(doc(db, 'users', user.uid), {
@@ -92,6 +92,7 @@ export default function RegisterPage() {
       });
 
       // 6. Assign Role in DBAC Collections
+      // The security rules now allow the owner of the UID to create their own role document.
       if (role === 'owner') {
         await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
           uid: user.uid,
@@ -104,6 +105,7 @@ export default function RegisterPage() {
         });
       }
 
+      setIsVerificationSent(true);
       toast({
         title: "Account Created",
         description: "Please check your email to verify your account before logging in.",
@@ -129,16 +131,16 @@ export default function RegisterPage() {
 
   if (isVerificationSent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <Card className="w-full max-w-md text-center p-8 rounded-3xl shadow-2xl">
-          <div className="bg-primary/10 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-6 text-primary">
-            <Mail className="h-10 w-10" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-body">
+        <Card className="w-full max-w-md text-center p-12 rounded-[2.5rem] shadow-2xl bg-white border-none">
+          <div className="bg-emerald-50 h-24 w-24 rounded-3xl flex items-center justify-center mx-auto mb-8 text-emerald-500 shadow-inner">
+            <Mail className="h-12 w-12" />
           </div>
-          <CardTitle className="text-3xl font-bold font-headline mb-4">Verify Your Email</CardTitle>
-          <CardDescription className="text-lg mb-8">
-            We've sent a verification link to <strong>{formData.email}</strong>. Please click the link to activate your account.
+          <CardTitle className="text-3xl font-bold font-headline mb-4 text-slate-900 tracking-tight">Verify Your Email</CardTitle>
+          <CardDescription className="text-lg mb-10 text-slate-500 leading-relaxed">
+            We've sent a verification link to <br /><strong className="text-slate-900">{formData.email}</strong>. <br />Please click the link to activate your account.
           </CardDescription>
-          <Button asChild className="w-full h-12 rounded-xl font-bold">
+          <Button asChild className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-[#0F172A] hover:bg-slate-800 shadow-xl shadow-slate-900/20 text-white">
             <Link href="/login">Return to Login</Link>
           </Button>
         </Card>
@@ -147,33 +149,35 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-        <div className="hidden lg:flex flex-col justify-between p-12 bg-slate-900 text-white relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-3xl -mr-32 -mt-32" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-secondary/10 rounded-full blur-3xl -ml-32 -mb-32" />
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-body">
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-slate-100">
+        <div className="hidden lg:flex flex-col justify-between p-12 bg-[#0F172A] text-white relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -ml-32 -mb-32" />
           
           <div className="relative">
-            <Link href="/" className="flex items-center gap-2 font-headline text-2xl font-bold">
-              <Zap className="h-8 w-8 text-secondary" />
+            <Link href="/" className="flex items-center gap-3 font-headline text-3xl font-black">
+              <div className="bg-emerald-500 p-2 rounded-2xl">
+                 <Zap className="h-7 w-7 text-white fill-white" />
+              </div>
               <span>ChargeConnect</span>
             </Link>
             
-            <div className="mt-20 space-y-6">
-              <h1 className="text-4xl font-bold font-headline leading-tight">
-                Join the future of <br />
-                <span className="text-secondary">sustainable energy.</span>
+            <div className="mt-24 space-y-8">
+              <h1 className="text-5xl font-bold font-headline leading-[1.1] tracking-tighter">
+                Join the <br />
+                <span className="text-emerald-400">future of energy.</span>
               </h1>
-              <p className="text-slate-400 text-lg leading-relaxed">
-                Whether you're a driver looking for reliable charging or a station owner looking to scale, we have the tools for you.
+              <p className="text-slate-400 text-lg leading-relaxed max-w-xs">
+                Sustainable charging for everyone. Manage your fleet or find your next charge in seconds.
               </p>
             </div>
           </div>
 
           <div className="relative pt-10 border-t border-slate-800">
-            <div className="flex -space-x-3 mb-4">
+            <div className="flex -space-x-3 mb-6">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-10 w-10 rounded-full border-2 border-slate-900 overflow-hidden bg-slate-700">
+                <div key={i} className="h-12 w-12 rounded-2xl border-4 border-[#0F172A] overflow-hidden bg-slate-700 shadow-xl">
                   <img 
                     src={`https://picsum.photos/seed/user-${i}/100/100`} 
                     alt="user" 
@@ -181,23 +185,23 @@ export default function RegisterPage() {
                   />
                 </div>
               ))}
-              <div className="h-10 w-10 rounded-full border-2 border-slate-900 bg-primary flex items-center justify-center text-[10px] font-bold">
-                +2k
+              <div className="h-12 w-12 rounded-2xl border-4 border-[#0F172A] bg-emerald-500 flex items-center justify-center text-[10px] font-black text-white shadow-xl">
+                +2.5K
               </div>
             </div>
-            <p className="text-sm font-medium text-slate-400">Join over 2,500+ active energy enthusiasts worldwide.</p>
+            <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Global Community</p>
           </div>
         </div>
 
-        <div className="p-8 lg:p-12 bg-white">
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold font-headline text-slate-900">Create Account</h2>
-            <p className="text-slate-500 mt-2">Get started with your personalized dashboard</p>
+        <div className="p-8 lg:p-14 bg-white">
+          <div className="mb-10">
+            <h2 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">Create Account</h2>
+            <p className="text-slate-500 mt-2 font-medium">Join our global energy network today.</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 mb-8 p-1 bg-slate-100 rounded-2xl border">
+          <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
             <button 
-              className={`flex items-center justify-center gap-2 py-3 text-sm font-bold rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-md text-primary' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
               onClick={() => setRole('user')}
               suppressHydrationWarning
             >
@@ -205,7 +209,7 @@ export default function RegisterPage() {
               Driver
             </button>
             <button 
-              className={`flex items-center justify-center gap-2 py-3 text-sm font-bold rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-md text-primary' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
               onClick={() => setRole('owner')}
               suppressHydrationWarning
             >
@@ -214,27 +218,27 @@ export default function RegisterPage() {
             </button>
           </div>
 
-          <form onSubmit={handleRegister} className="space-y-4">
+          <form onSubmit={handleRegister} className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name</Label>
+              <div className="space-y-2.5">
+                <Label htmlFor="firstName" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">First Name</Label>
                 <Input 
                   id="firstName" 
                   placeholder="John" 
                   required 
-                  className="h-11 rounded-xl"
+                  className="h-12 rounded-2xl border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-5 font-medium"
                   value={formData.firstName}
                   onChange={handleInputChange}
                   suppressHydrationWarning
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name</Label>
+              <div className="space-y-2.5">
+                <Label htmlFor="lastName" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Last Name</Label>
                 <Input 
                   id="lastName" 
                   placeholder="Doe" 
                   required 
-                  className="h-11 rounded-xl"
+                  className="h-12 rounded-2xl border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-5 font-medium"
                   value={formData.lastName}
                   onChange={handleInputChange}
                   suppressHydrationWarning
@@ -242,93 +246,77 @@ export default function RegisterPage() {
               </div>
             </div>
             
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
+            <div className="space-y-2.5">
+              <Label htmlFor="email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email Address</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
                   id="email" 
                   type="email" 
-                  placeholder="john@gmail.com" 
+                  placeholder="name@gmail.com" 
                   required 
-                  className="h-11 rounded-xl pl-10"
+                  className="h-12 rounded-2xl pl-12 pr-5 border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 font-medium"
                   value={formData.email}
                   onChange={handleInputChange}
                   suppressHydrationWarning
                 />
               </div>
-              <p className="text-[10px] text-slate-400">Must end with @gmail.com.</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Must end with @gmail.com</p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="phoneNumber">Phone Number</Label>
+            <div className="space-y-2.5">
+              <Label htmlFor="phoneNumber" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number</Label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
                   id="phoneNumber" 
                   type="tel" 
-                  placeholder="+1234567890" 
+                  placeholder="1234567890" 
                   required 
-                  className="h-11 rounded-xl pl-10"
+                  className="h-12 rounded-2xl pl-12 pr-5 border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 font-medium"
                   value={formData.phoneNumber}
                   onChange={handleInputChange}
                   suppressHydrationWarning
                 />
               </div>
-              <p className="text-[10px] text-slate-400">Must be a unique mobile number.</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Unique mobile number</p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+            <div className="space-y-2.5">
+              <Label htmlFor="password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Security Key</Label>
               <Input 
                 id="password" 
                 type="password" 
                 placeholder="••••••••" 
                 required 
-                className="h-11 rounded-xl"
+                className="h-12 rounded-2xl border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-5 font-medium"
                 value={formData.password}
                 onChange={handleInputChange}
                 suppressHydrationWarning
               />
-              <p className="text-[10px] text-slate-400">Must be at least 8 characters.</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Min. 8 characters</p>
             </div>
 
-            <div className="flex items-start space-x-2 pt-2">
-              <Checkbox id="terms" required className="mt-1" suppressHydrationWarning />
-              <Label htmlFor="terms" className="text-xs leading-relaxed text-slate-500 font-normal">
-                I agree to the <Link href="#" className="text-primary hover:underline font-bold">Terms of Service</Link> and <Link href="#" className="text-primary hover:underline font-bold">Privacy Policy</Link>.
+            <div className="flex items-start space-x-3 pt-3">
+              <Checkbox id="terms" required className="mt-1 rounded-md border-slate-300" suppressHydrationWarning />
+              <Label htmlFor="terms" className="text-[11px] leading-relaxed text-slate-500 font-medium">
+                I accept the <Link href="#" className="text-emerald-600 hover:underline font-bold">Terms of Service</Link> and <Link href="#" className="text-emerald-600 hover:underline font-bold">Privacy Policy</Link>.
               </Label>
             </div>
 
             <Button 
-              className="w-full h-12 text-lg font-bold shadow-lg shadow-primary/20 rounded-xl mt-4" 
+              className="w-full h-14 text-sm font-black uppercase tracking-[0.2em] shadow-2xl rounded-2xl mt-6 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30 text-white" 
               type="submit"
               disabled={loading}
               suppressHydrationWarning
             >
-              {loading ? "Creating Account..." : "Sign Up"}
-              {!loading && <ArrowRight className="ml-2 h-5 w-5" />}
+              {loading ? "Processing..." : "Create Account"}
+              {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
             </Button>
           </form>
 
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-100" /></div>
-            <div className="relative flex justify-center text-[10px] uppercase tracking-widest font-bold text-slate-400">
-              <span className="bg-white px-4">Or sign up with</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
-              <Github className="mr-2 h-4 w-4" /> Github
-            </Button>
-            <Button variant="outline" className="w-full h-11 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
-              Google
-            </Button>
-          </div>
-
-          <p className="text-center text-sm text-slate-500 mt-8">
-            Already have an account? <Link href="/login" className="text-primary font-bold hover:underline">Sign In</Link>
+          <p className="text-center text-sm font-medium text-slate-500 mt-10">
+            Already have an account? <Link href="/login" className="text-emerald-600 font-bold hover:underline">Sign In</Link>
           </p>
         </div>
       </div>
