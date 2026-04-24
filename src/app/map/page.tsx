@@ -77,10 +77,21 @@ export default function MapPage() {
   const handleSelectStation = useCallback((station: any) => {
     setSelectedStation(station);
     if (station) {
-      // Offset center slightly so marker is visible above the bottom panel
+      // Center map on the selected station
       setMapCenter([station.latitude, station.longitude]);
     }
   }, []);
+
+  // Handle external navigation launch
+  const handleLaunchNavigation = () => {
+    if (!selectedStation) return;
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${selectedStation.latitude},${selectedStation.longitude}`;
+    window.open(url, '_blank');
+    toast({
+      title: "Opening Directions",
+      description: "Launching external navigation to station location."
+    });
+  };
 
   // Handle real-time user location fetch
   const handleLocateUser = () => {
@@ -231,7 +242,6 @@ export default function MapPage() {
                   size="icon" 
                   className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
                   onClick={handleLocateUser}
-                  suppressHydrationWarning
                 >
                   <Locate className="h-5 w-5" />
                 </Button>
@@ -299,8 +309,9 @@ export default function MapPage() {
                       </Button>
                       <Button 
                         variant="outline" 
+                        title="Get Directions"
                         className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50" 
-                        onClick={() => setMapCenter([selectedStation.latitude, selectedStation.longitude])}
+                        onClick={handleLaunchNavigation}
                       >
                         <Navigation className="h-6 w-6 text-emerald-500" />
                       </Button>
