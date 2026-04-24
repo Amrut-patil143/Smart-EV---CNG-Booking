@@ -10,8 +10,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Menu,
-  ShieldAlert
+  Menu
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -85,14 +84,6 @@ export function UserSidebar() {
       </nav>
 
       <div className="p-4 border-t border-slate-800 space-y-2">
-        <Link 
-          href="/admin/dashboard"
-          className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-500 hover:bg-emerald-500/10 hover:text-emerald-400 transition-all group"
-        >
-          <ShieldAlert className="h-5 w-5" />
-          {(!isCollapsed || pathname === '/') && <span className="font-semibold text-xs uppercase tracking-widest">Admin Portal</span>}
-        </Link>
-        
         <button 
           onClick={handleLogout}
           className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all"
