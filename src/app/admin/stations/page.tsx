@@ -108,7 +108,11 @@ export default function AdminStationsApprovalPage() {
                     <TableCell className="px-10 py-6">
                       <div className="flex items-center gap-4">
                         <div className="h-14 w-14 rounded-2xl bg-slate-100 overflow-hidden shadow-inner group-hover:scale-110 transition-transform">
-                          <img src={`https://picsum.photos/seed/${station.id}/100/100`} className="object-cover w-full h-full" alt="" />
+                          <img 
+                            src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} 
+                            className="object-cover w-full h-full" 
+                            alt={station.name} 
+                          />
                         </div>
                         <div>
                           <p className="font-bold text-slate-900">{station.name}</p>

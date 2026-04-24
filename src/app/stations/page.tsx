@@ -86,7 +86,7 @@ export default function StationsListPage() {
                 <Card key={station.id} className="overflow-hidden border-none shadow-sm hover:shadow-2xl transition-all duration-500 group rounded-[2.5rem] bg-white">
                   <div className="h-56 relative overflow-hidden">
                     <img 
-                      src={`https://picsum.photos/seed/${station.id}/800/600`} 
+                      src={station.imageUrl || `https://picsum.photos/seed/${station.id}/800/600`} 
                       alt={station.name}
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                     />

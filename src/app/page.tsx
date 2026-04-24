@@ -117,7 +117,7 @@ export default function UserDashboard() {
                 <Card key={station.id} className="min-w-[300px] lg:min-w-[350px] overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group rounded-[2rem]">
                   <div className="h-48 relative">
                     <img 
-                      src={`https://picsum.photos/seed/${station.id}/800/600`} 
+                      src={station.imageUrl || `https://picsum.photos/seed/${station.id}/800/600`} 
                       alt={station.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />

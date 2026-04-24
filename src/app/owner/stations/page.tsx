@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
@@ -15,7 +16,8 @@ import {
   Loader2,
   Clock,
   Locate,
-  Navigation
+  Navigation,
+  Image as ImageIcon
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
@@ -51,6 +53,7 @@ export default function OwnerStationsPage() {
   const [formData, setFormData] = useState({
     name: '',
     address: '',
+    imageUrl: '',
     type: 'EV',
     totalPoints: '4',
     pricePerUnit: '0.25',
@@ -71,6 +74,7 @@ export default function OwnerStationsPage() {
         ownerId: user.uid,
         name: formData.name,
         address: formData.address,
+        imageUrl: formData.imageUrl || `https://picsum.photos/seed/${stationId}/800/600`,
         type: formData.type,
         totalPoints: parseInt(formData.totalPoints),
         pricePerUnit: parseFloat(formData.pricePerUnit),
@@ -90,6 +94,7 @@ export default function OwnerStationsPage() {
       setFormData({ 
         name: '', 
         address: '', 
+        imageUrl: '',
         type: 'EV', 
         totalPoints: '4', 
         pricePerUnit: '0.25',
@@ -174,6 +179,21 @@ export default function OwnerStationsPage() {
                     value={formData.name}
                     onChange={e => setFormData({...formData, name: e.target.value})}
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="imageUrl">Image URL (Optional)</Label>
+                  <div className="relative">
+                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Input 
+                      id="imageUrl" 
+                      placeholder="https://images.unsplash.com/..." 
+                      className="pl-10"
+                      value={formData.imageUrl}
+                      onChange={e => setFormData({...formData, imageUrl: e.target.value})}
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400">Leave empty to use a default placeholder.</p>
                 </div>
                 
                 <div className="space-y-3">
@@ -280,7 +300,7 @@ export default function OwnerStationsPage() {
             <Card key={station.id} className="overflow-hidden border-none shadow-md group">
               <div className="h-40 bg-muted relative">
                 <img 
-                  src={`https://picsum.photos/seed/${station.id}/800/600`} 
+                  src={station.imageUrl || `https://picsum.photos/seed/${station.id}/800/600`} 
                   alt={station.name}
                   className="w-full h-full object-cover"
                 />

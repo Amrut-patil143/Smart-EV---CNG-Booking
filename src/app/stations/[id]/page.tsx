@@ -8,30 +8,38 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { MOCK_STATIONS } from '@/app/lib/mock-data'
-import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, ChevronRight } from 'lucide-react'
+import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, ChevronRight, Loader2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase'
+import { doc } from 'firebase/firestore'
 
 export default function StationDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const station = MOCK_STATIONS.find(s => s.id === id);
+  const db = useFirestore();
+  
+  const stationRef = useMemoFirebase(() => {
+    if (!db || !id) return null;
+    return doc(db, 'stations', id as string);
+  }, [db, id]);
+
+  const { data: station, isLoading } = useDoc(stationRef);
   
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [slot, setSlot] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [bookingLoading, setBookingLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    // Initialize date only on client to match local timezone
     setDate(new Date());
   }, []);
 
-  if (!station) return <div>Station not found</div>;
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
+  if (!station) return <div className="min-h-screen flex items-center justify-center">Station not found</div>;
 
   const handleBooking = async () => {
     if (!slot || !date) {
@@ -43,9 +51,9 @@ export default function StationDetailsPage() {
       return;
     }
 
-    setLoading(true);
+    setBookingLoading(true);
     setTimeout(() => {
-      setLoading(false);
+      setBookingLoading(false);
       toast({
         title: "Success",
         description: "Booking confirmed! Redirecting to your bookings...",
@@ -78,7 +86,7 @@ export default function StationDetailsPage() {
           <div className="lg:col-span-2 space-y-6">
             <div className="relative h-80 rounded-2xl overflow-hidden shadow-lg">
               <img 
-                src={`https://picsum.photos/seed/${station.id}/1200/800`} 
+                src={station.imageUrl || `https://picsum.photos/seed/${station.id}/1200/800`} 
                 alt={station.name}
                 className="w-full h-full object-cover"
               />
@@ -88,7 +96,7 @@ export default function StationDetailsPage() {
                   <Badge variant="outline" className="text-white border-white/40">{station.status}</Badge>
                 </div>
                 <h1 className="text-3xl font-bold font-headline mb-1">{station.name}</h1>
-                <p className="flex items-center text-white/80"><MapPin className="mr-1 h-4 w-4" /> {station.location}</p>
+                <p className="flex items-center text-white/80"><MapPin className="mr-1 h-4 w-4" /> {station.address}</p>
               </div>
             </div>
 
@@ -108,7 +116,7 @@ export default function StationDetailsPage() {
                     <Clock className="h-6 w-6 text-secondary" />
                   </div>
                   <p className="text-xs text-muted-foreground uppercase font-bold">Price</p>
-                  <p className="text-xl font-bold">${station.price}<span className="text-sm font-normal">/unit</span></p>
+                  <p className="text-xl font-bold">${station.pricePerUnit}<span className="text-sm font-normal">/unit</span></p>
                 </CardContent>
               </Card>
               <Card className="bg-accent border-none shadow-sm">
@@ -129,7 +137,7 @@ export default function StationDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-muted-foreground">
-                  Conveniently located in {station.location}, this station offers top-of-the-line {station.type === 'BOTH' ? 'charging and CNG pumps' : station.type === 'EV' ? 'EV chargers' : 'CNG pumps'}. Open 24/7 with round-the-clock security and clean amenities.
+                  Conveniently located at {station.address}, this station offers top-of-the-line {station.type === 'BOTH' ? 'charging and CNG pumps' : station.type === 'EV' ? 'EV chargers' : 'CNG pumps'}. Open 24/7 with round-the-clock security and clean amenities.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="outline">CCTV Monitored</Badge>
@@ -186,15 +194,15 @@ export default function StationDetailsPage() {
                 <div className="pt-4 border-t">
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-sm text-muted-foreground">Estimated Total</span>
-                    <span className="text-2xl font-bold font-headline text-primary">${station.price * 10}</span>
+                    <span className="text-2xl font-bold font-headline text-primary">${(station.pricePerUnit * 10).toFixed(2)}</span>
                   </div>
                   <Button 
                     className="w-full h-12 text-lg font-bold" 
                     onClick={handleBooking}
-                    disabled={loading || !mounted}
+                    disabled={bookingLoading || !mounted}
                     suppressHydrationWarning
                   >
-                    {loading ? "Confirming..." : "Book Now"}
+                    {bookingLoading ? "Confirming..." : "Book Now"}
                   </Button>
                   <p className="text-[10px] text-center text-muted-foreground mt-2">
                     By clicking book, you agree to our terms of service and no-show policy.

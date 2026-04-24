@@ -85,6 +85,11 @@
           "type": "string",
           "description": "The physical address of the station."
         },
+        "imageUrl": {
+          "type": "string",
+          "description": "A URL pointing to an image of the station.",
+          "format": "uri"
+        },
         "type": {
           "type": "string",
           "description": "The type of service: 'EV', 'CNG', or 'BOTH'.",
