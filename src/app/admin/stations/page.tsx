@@ -26,6 +26,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
 import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 import { useState } from 'react'
+import { cn } from '@/lib/utils'
 
 export default function AdminStationsApprovalPage() {
   const db = useFirestore();
