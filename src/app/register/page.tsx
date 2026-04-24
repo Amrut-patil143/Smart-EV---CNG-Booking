@@ -1,11 +1,11 @@
 "use client"
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Zap, ArrowRight, Github, User, Store, Mail, Phone } from 'lucide-react'
+import { Zap, ArrowRight, User, Store, Mail, Phone, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -57,17 +57,19 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
-      // 1. Create User with Firebase Auth (Signs the user in automatically)
-      // This is moved to the top so that subsequent Firestore calls are authenticated.
+      // 1. Create User with Firebase Auth
+      // This signs the user in, providing the UID needed for Firestore rules
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
-      // 2. Uniqueness Check for Phone Number in Firestore (Now Authenticated)
+      // 2. Authenticated Uniqueness Check for Phone Number
+      // Since the user is now signed in, the security rules will allow this list operation
       const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
       const phoneSnapshot = await getDocs(phoneQuery);
       
       if (!phoneSnapshot.empty) {
-        // If phone exists, we throw error. Note: we might want to delete the auth user here if we want to be strict.
+        // If phone exists, throw error. 
+        // Note: In a production app, we might delete the auth account here if phone is non-unique
         throw new Error('This phone number is already registered to another account.');
       }
 
@@ -92,7 +94,6 @@ export default function RegisterPage() {
       });
 
       // 6. Assign Role in DBAC Collections
-      // The security rules now allow the owner of the UID to create their own role document.
       if (role === 'owner') {
         await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
           uid: user.uid,
@@ -108,7 +109,7 @@ export default function RegisterPage() {
       setIsVerificationSent(true);
       toast({
         title: "Account Created",
-        description: "Please check your email to verify your account before logging in.",
+        description: "Verification email sent. Please check your inbox.",
       });
 
     } catch (error: any) {
@@ -138,7 +139,7 @@ export default function RegisterPage() {
           </div>
           <CardTitle className="text-3xl font-bold font-headline mb-4 text-slate-900 tracking-tight">Verify Your Email</CardTitle>
           <CardDescription className="text-lg mb-10 text-slate-500 leading-relaxed">
-            We've sent a verification link to <br /><strong className="text-slate-900">{formData.email}</strong>. <br />Please click the link to activate your account.
+            We've sent a link to <br /><strong className="text-slate-900">{formData.email}</strong>. <br />Activate your account to continue.
           </CardDescription>
           <Button asChild className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-[#0F172A] hover:bg-slate-800 shadow-xl shadow-slate-900/20 text-white">
             <Link href="/login">Return to Login</Link>
@@ -169,7 +170,7 @@ export default function RegisterPage() {
                 <span className="text-emerald-400">future of energy.</span>
               </h1>
               <p className="text-slate-400 text-lg leading-relaxed max-w-xs">
-                Sustainable charging for everyone. Manage your fleet or find your next charge in seconds.
+                Sustainable charging for everyone. Find your next charge in seconds.
               </p>
             </div>
           </div>
@@ -185,9 +186,6 @@ export default function RegisterPage() {
                   />
                 </div>
               ))}
-              <div className="h-12 w-12 rounded-2xl border-4 border-[#0F172A] bg-emerald-500 flex items-center justify-center text-[10px] font-black text-white shadow-xl">
-                +2.5K
-              </div>
             </div>
             <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Global Community</p>
           </div>
@@ -196,10 +194,10 @@ export default function RegisterPage() {
         <div className="p-8 lg:p-14 bg-white">
           <div className="mb-10">
             <h2 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">Create Account</h2>
-            <p className="text-slate-500 mt-2 font-medium">Join our global energy network today.</p>
+            <p className="text-slate-500 mt-2 font-medium">Join our energy network today.</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+          <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-inner">
             <button 
               className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
               onClick={() => setRole('user')}
@@ -214,7 +212,7 @@ export default function RegisterPage() {
               suppressHydrationWarning
             >
               <Store className="h-4 w-4" />
-              Station Owner
+              Owner
             </button>
           </div>
 
@@ -247,7 +245,7 @@ export default function RegisterPage() {
             </div>
             
             <div className="space-y-2.5">
-              <Label htmlFor="email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email Address</Label>
+              <Label htmlFor="email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email (@gmail.com only)</Label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
@@ -261,7 +259,6 @@ export default function RegisterPage() {
                   suppressHydrationWarning
                 />
               </div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Must end with @gmail.com</p>
             </div>
 
             <div className="space-y-2.5">
@@ -279,11 +276,10 @@ export default function RegisterPage() {
                   suppressHydrationWarning
                 />
               </div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Unique mobile number</p>
             </div>
 
             <div className="space-y-2.5">
-              <Label htmlFor="password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Security Key</Label>
+              <Label htmlFor="password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Password</Label>
               <Input 
                 id="password" 
                 type="password" 
@@ -294,13 +290,12 @@ export default function RegisterPage() {
                 onChange={handleInputChange}
                 suppressHydrationWarning
               />
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight ml-1">Min. 8 characters</p>
             </div>
 
             <div className="flex items-start space-x-3 pt-3">
               <Checkbox id="terms" required className="mt-1 rounded-md border-slate-300" suppressHydrationWarning />
               <Label htmlFor="terms" className="text-[11px] leading-relaxed text-slate-500 font-medium">
-                I accept the <Link href="#" className="text-emerald-600 hover:underline font-bold">Terms of Service</Link> and <Link href="#" className="text-emerald-600 hover:underline font-bold">Privacy Policy</Link>.
+                I accept the <span className="text-emerald-600 font-bold">Terms</span> and <span className="text-emerald-600 font-bold">Privacy Policy</span>.
               </Label>
             </div>
 
@@ -310,8 +305,14 @@ export default function RegisterPage() {
               disabled={loading}
               suppressHydrationWarning
             >
-              {loading ? "Processing..." : "Create Account"}
-              {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <>
+                  Create Account
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </>
+              )}
             </Button>
           </form>
 

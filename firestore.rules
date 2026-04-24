@@ -10,61 +10,42 @@ service cloud.firestore {
      * It leverages extensive data denormalization (storing ownerId and userId directly on documents) 
      * to ensure high performance and "Authorization Independence," avoiding the need for 
      * cross-document get() calls during security checks.
-     * 
-     * Data Structure:
-     * - /users/{userId}: Private user profiles managed by the account owner.
-     * - /user_roles_...: Read-only lookup collections used for Database-Backed Access Control (DBAC).
-     * - /stations/{stationId}: Publicly discoverable station details, managed by station owners.
-     * - /slots/{slotId}: Publicly viewable availability, managed by station owners.
-     * - /bookings, /sessions, /payments: Shared documents accessible only to the participating driver and the station owner.
      */
 
     // --- Helper Functions ---
 
-    /** Checks if the user is authenticated. */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** Checks if the current user's UID matches the provided ID. */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    /** Checks if the document exists and the current user is the owner. */
     function isExistingOwner(userId) {
       return resource != null && isOwner(userId);
     }
 
-    /** Verifies the user has the 'station_owner' role via DBAC. */
     function isStationOwnerRole() {
       return exists(/databases/$(database)/documents/user_roles_station_owners/$(request.auth.uid));
     }
 
-    /** Verifies the user has the 'driver' role via DBAC. */
     function isDriverRole() {
       return exists(/databases/$(database)/documents/user_roles_drivers/$(request.auth.uid));
     }
 
     // --- Collection Rules ---
 
-    /**
-     * @description Rules for the User profile collection.
-     * @path /users/{userId}
-     */
     match /users/{userId} {
       allow get: if isOwner(userId);
-      // Allow list for uniqueness checks during registration/profile updates
+      // Allow list for uniqueness checks (e.g., checking if phone number exists)
       allow list: if isSignedIn();
+      // Allow creation if the user is authenticated and writing to their own record
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
     }
 
-    /**
-     * @description Role lookup for Station Owners.
-     * @path /user_roles_station_owners/{userId}
-     */
     match /user_roles_station_owners/{userId} {
       allow get, list: if isSignedIn();
       // Allow users to provision their own role document during registration
@@ -72,10 +53,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    /**
-     * @description Role lookup for Drivers.
-     * @path /user_roles_drivers/{userId}
-     */
     match /user_roles_drivers/{userId} {
       allow get, list: if isSignedIn();
       // Allow users to provision their own role document during registration
@@ -83,10 +60,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    /**
-     * @description Stations are public for discovery but managed by owners.
-     * @path /stations/{stationId}
-     */
     match /stations/{stationId} {
       allow get, list: if isSignedIn();
       allow create: if isStationOwnerRole() && request.resource.data.ownerId == request.auth.uid;
@@ -94,10 +67,6 @@ service cloud.firestore {
       allow delete: if isExistingOwner(resource.data.ownerId);
     }
 
-    /**
-     * @description Slots are public for booking but managed by station owners.
-     * @path /slots/{slotId}
-     */
     match /slots/{slotId} {
       allow get, list: if isSignedIn();
       allow create: if isStationOwnerRole() && request.resource.data.stationOwnerId == request.auth.uid;
@@ -105,10 +74,6 @@ service cloud.firestore {
       allow delete: if isExistingOwner(resource.data.stationOwnerId);
     }
 
-    /**
-     * @description Bookings shared between the driver and the station owner.
-     * @path /bookings/{bookingId}
-     */
     match /bookings/{bookingId} {
       allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
       allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
@@ -116,10 +81,6 @@ service cloud.firestore {
       allow delete: if isExistingOwner(resource.data.userId) || isExistingOwner(resource.data.stationOwnerId);
     }
 
-    /**
-     * @description Active sessions tracking usage, accessible to driver and owner.
-     * @path /sessions/{sessionId}
-     */
     match /sessions/{sessionId} {
       allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
       allow create: if isStationOwnerRole() && request.resource.data.stationOwnerId == request.auth.uid;
@@ -127,10 +88,6 @@ service cloud.firestore {
       allow delete: if isExistingOwner(resource.data.stationOwnerId);
     }
 
-    /**
-     * @description Financial records for charging sessions.
-     * @path /payments/{paymentId}
-     */
     match /payments/{paymentId} {
       allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
       allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
