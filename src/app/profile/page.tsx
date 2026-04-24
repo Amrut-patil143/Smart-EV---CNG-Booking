@@ -8,9 +8,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase'
-import { User, Mail, Shield, Loader2, Save, Trash2, Phone, Car, Plus, Badge as BadgeIcon } from 'lucide-react'
+import { User, Mail, Loader2, Save, Trash2, Phone, Car, Plus, Award } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { doc, getDoc, updateDoc, serverTimestamp, setDoc, deleteDoc, collection, query, where, orderBy } from 'firebase/firestore'
+import { doc, getDoc, updateDoc, serverTimestamp, setDoc, deleteDoc, collection, query, where } from 'firebase/firestore'
 import { updateProfile } from 'firebase/auth'
 import { useToast } from '@/hooks/use-toast'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -72,12 +72,20 @@ export default function ProfilePage() {
 
   const { data: vehicles, isLoading: isVehiclesLoading } = useCollection(vehiclesQuery);
 
+  // Simplified query to avoid composite index requirements which can cause permission-error crashes
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'bookings'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+    return query(collection(db, 'bookings'), where('userId', '==', user.uid));
   }, [db, user]);
 
-  const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+  const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
+  // In-memory sort for display efficiency
+  const bookings = (allBookings || []).sort((a, b) => {
+    const dateA = a.createdAt?.seconds || 0;
+    const dateB = b.createdAt?.seconds || 0;
+    return dateB - dateA;
+  });
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,6 +152,16 @@ export default function ProfilePage() {
     }
   };
 
+  const formatDateTime = (dateStr: string) => {
+    try {
+      const date = new Date(dateStr);
+      if (isNaN(date.getTime())) return 'Invalid Date';
+      return `${date.toLocaleDateString()} | ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+    } catch (e) {
+      return 'N/A';
+    }
+  };
+
   if (isUserLoading || fetchingProfile) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-4">
@@ -184,6 +202,9 @@ export default function ProfilePage() {
                 </Avatar>
                 <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{profileData.firstName} {profileData.lastName}</h3>
                 <p className="text-sm font-medium text-slate-400">{user.email}</p>
+                <Badge variant="secondary" className="mt-4 bg-emerald-50 text-emerald-600 border-none font-black uppercase text-[10px] tracking-widest px-4">
+                  {profileData.role?.replace('_', ' ')}
+                </Badge>
               </div>
 
               <form onSubmit={handleUpdate} className="space-y-6">
@@ -216,7 +237,12 @@ export default function ProfilePage() {
                   disabled={loading} 
                   className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20"
                 >
-                  {loading ? <Loader2 className="animate-spin" /> : "Edit Profile"}
+                  {loading ? <Loader2 className="animate-spin h-5 w-5" /> : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      Sync Profile Changes
+                    </>
+                  )}
                 </Button>
               </form>
             </CardContent>
@@ -231,14 +257,14 @@ export default function ProfilePage() {
             <CardContent className="p-8 space-y-8">
               <div className="space-y-4">
                 {isVehiclesLoading ? (
-                  <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>
-                ) : vehicles?.length === 0 ? (
+                  <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
+                ) : !vehicles || vehicles.length === 0 ? (
                   <div className="text-center py-10 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
                     <Car className="h-10 w-10 text-slate-300 mx-auto mb-3" />
                     <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">No vehicles added</p>
                   </div>
                 ) : (
-                  vehicles?.map((vehicle) => (
+                  vehicles.map((vehicle) => (
                     <div key={vehicle.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between group hover:bg-white hover:shadow-lg transition-all duration-300">
                       <div>
                         <p className="text-lg font-black text-slate-900 tracking-tighter">{vehicle.vehicleNumber}</p>
@@ -298,7 +324,7 @@ export default function ProfilePage() {
                     disabled={addingVehicle} 
                     className="w-full h-14 rounded-2xl bg-[#0EA5E9] hover:bg-sky-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-sky-500/20"
                   >
-                    {addingVehicle ? <Loader2 className="animate-spin" /> : "Add Vehicle"}
+                    {addingVehicle ? <Loader2 className="animate-spin h-5 w-5" /> : "Register Vehicle"}
                   </Button>
                 </form>
               </div>
@@ -308,29 +334,32 @@ export default function ProfilePage() {
           {/* Booking History Column */}
           <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden h-full">
             <CardHeader className="bg-primary/10 p-8 flex flex-row items-center gap-4 border-b border-primary/5">
-              <Plus className="h-6 w-6 text-primary rotate-45" />
+              <Award className="h-6 w-6 text-primary" />
               <CardTitle className="text-xl font-bold font-headline text-primary">Booking History</CardTitle>
             </CardHeader>
             <CardContent className="p-8">
                <div className="space-y-4 max-h-[800px] overflow-y-auto pr-2 hide-scrollbar">
                   {isBookingsLoading ? (
-                    <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>
-                  ) : !bookings || bookings.length === 0 ? (
-                    <p className="text-center text-slate-400 text-xs font-black uppercase tracking-widest py-10">No bookings yet</p>
+                    <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
+                  ) : bookings.length === 0 ? (
+                    <div className="text-center py-20 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
+                      <p className="text-slate-400 text-xs font-black uppercase tracking-widest">No reservations yet</p>
+                    </div>
                   ) : (
                     bookings.map((booking) => (
                       <div key={booking.id} className="p-6 rounded-2xl bg-white border border-slate-100 shadow-sm hover:border-primary/20 transition-all">
                         <div className="flex justify-between items-start mb-4">
                            <div>
-                              <p className="font-black text-slate-900">{profileData.firstName}</p>
+                              <p className="font-black text-slate-900">{profileData.firstName || 'Driver'}</p>
                               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                                {new Date(booking.dateTime).toLocaleDateString()} | {new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                {formatDateTime(booking.dateTime)}
                               </p>
                            </div>
                            <Badge className={cn(
-                             "rounded-full px-3 py-1 font-black text-[8px] uppercase tracking-widest border-none",
-                             booking.status === 'Completed' ? "bg-emerald-500 text-white" :
-                             booking.status === 'Cancelled' ? "bg-red-500 text-white" : "bg-primary text-white"
+                             "rounded-full px-3 py-1 font-black text-[8px] uppercase tracking-widest border-none text-white",
+                             booking.status === 'Completed' ? "bg-emerald-500" :
+                             booking.status === 'Cancelled' ? "bg-red-500" :
+                             booking.status === 'Upcoming' ? "bg-blue-500" : "bg-primary"
                            )}>
                              {booking.status}
                            </Badge>
@@ -338,7 +367,7 @@ export default function ProfilePage() {
                         <div className="flex items-center gap-2 text-[10px] font-black text-slate-300 uppercase tracking-widest border-t border-slate-50 pt-4">
                            <span>#{booking.uniqueBookingId}</span>
                            <span className="h-1 w-1 rounded-full bg-slate-200" />
-                           <span>{booking.type} UNIT</span>
+                           <span>{booking.type} SERVICE</span>
                         </div>
                       </div>
                     ))
