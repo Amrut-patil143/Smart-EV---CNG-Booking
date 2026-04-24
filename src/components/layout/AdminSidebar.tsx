@@ -1,3 +1,4 @@
+
 "use client"
 
 import { 
@@ -12,7 +13,8 @@ import {
   ChevronLeft,
   ChevronRight,
   TrendingUp,
-  CreditCard
+  CreditCard,
+  ClipboardCheck
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -40,7 +42,7 @@ export function AdminSidebar() {
   const menuItems = [
     { name: 'Global Overview', icon: LayoutDashboard, href: '/admin/dashboard' },
     { name: 'User Management', icon: Users, href: '/admin/users' },
-    { name: 'All Stations', icon: MapPin, href: '/admin/stations' },
+    { name: 'Station Registry', icon: ClipboardCheck, href: '/admin/stations' },
     { name: 'Transactions', icon: CreditCard, href: '/admin/transactions' },
     { name: 'System Health', icon: Activity, href: '/admin/health' },
     { name: 'Security Audit', icon: ShieldAlert, href: '/admin/security' },

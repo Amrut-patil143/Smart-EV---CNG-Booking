@@ -14,28 +14,42 @@ import {
   Star, 
   ShieldCheck, 
   TrendingUp,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from 'lucide-react'
-import { MOCK_STATIONS } from '@/app/lib/mock-data'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
+import { collection, query, where, limit } from 'firebase/firestore'
 
 export default function UserDashboard() {
   const [mounted, setMounted] = useState(false);
+  const db = useFirestore();
+  const { user: authUser } = useUser();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(
+      collection(db, 'stations'), 
+      where('approvalStatus', '==', 'approved'),
+      limit(5)
+    );
+  }, [db]);
+
+  const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+
   const stats = [
-    { title: "Nearby Stations", value: "24", icon: MapPin, color: "text-blue-500" },
+    { title: "Nearby Hubs", value: stations?.length?.toString() || "0", icon: MapPin, color: "text-blue-500" },
     { title: "Active Bookings", value: "2", icon: Ticket, color: "text-purple-500" },
     { title: "Fuel Type", value: "EV", icon: Zap, color: "text-emerald-500" },
     { title: "Availability", value: "24/7", icon: Clock, color: "text-orange-500" },
   ];
 
-  // Prevent hydration mismatches by only showing interactive stats grid on the client
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       <UserSidebar />
@@ -51,14 +65,14 @@ export default function UserDashboard() {
               <TrendingUp className="mr-2 h-3 w-3" /> System Optimized
             </Badge>
             <h1 className="text-4xl lg:text-5xl font-bold font-headline mb-4">
-              Welcome Back, <span className="text-emerald-300">John Doe</span>
+              Welcome Back, <span className="text-emerald-300">{mounted && authUser?.displayName?.split(' ')[0] || "Driver"}</span>
             </h1>
             <p className="text-blue-50 text-lg max-w-xl mb-8 opacity-90">
-              Your vehicle is at 65% charge. There are 3 high-speed EV chargers available within 2 miles of your current location.
+              Your network is ready. Explore approved high-speed energy stations near you.
             </p>
             <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" suppressHydrationWarning>
               <Navigation className="mr-2 h-5 w-5" />
-              Start Navigation
+              Find Nearest
             </Button>
           </div>
         </section>
@@ -83,52 +97,62 @@ export default function UserDashboard() {
         {/* Nearby Stations Horizontal Scroll */}
         <section className="mb-12">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold font-headline text-slate-900">Nearby Stations</h2>
-            <Button variant="ghost" className="text-emerald-600 font-bold hover:bg-emerald-50" suppressHydrationWarning>
-              View All <ChevronRight className="ml-1 h-4 w-4" />
+            <h2 className="text-2xl font-bold font-headline text-slate-900">Approved Stations</h2>
+            <Button variant="ghost" asChild className="text-emerald-600 font-bold hover:bg-emerald-50" suppressHydrationWarning>
+              <Link href="/stations">
+                View All <ChevronRight className="ml-1 h-4 w-4" />
+              </Link>
             </Button>
           </div>
           
-          <div className="flex gap-6 overflow-x-auto pb-6 hide-scrollbar -mx-4 px-4 lg:-mx-0 lg:px-0">
-            {MOCK_STATIONS.map((station) => (
-              <Card key={station.id} className="min-w-[300px] lg:min-w-[350px] overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group rounded-[2rem]">
-                <div className="h-48 relative">
-                  <img 
-                    src={`https://picsum.photos/seed/${station.id}/800/600`} 
-                    alt={station.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute top-4 left-4">
-                    <Badge className="bg-emerald-500/90 backdrop-blur-md text-white border-none font-bold">
-                      EV Charging
-                    </Badge>
-                  </div>
-                </div>
-                <CardContent className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-bold text-xl text-slate-900 truncate pr-2">{station.name}</h3>
-                    <div className="flex items-center text-amber-500 font-bold text-sm">
-                      <Star className="h-3 w-3 fill-amber-500 mr-1" />
-                      4.8
+          {isStationsLoading ? (
+            <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+          ) : stations?.length === 0 ? (
+            <div className="bg-white p-12 rounded-[2rem] text-center border">
+              <p className="text-slate-500 font-medium">No approved stations available in your area yet.</p>
+            </div>
+          ) : (
+            <div className="flex gap-6 overflow-x-auto pb-6 hide-scrollbar -mx-4 px-4 lg:-mx-0 lg:px-0">
+              {stations?.map((station) => (
+                <Card key={station.id} className="min-w-[300px] lg:min-w-[350px] overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group rounded-[2rem]">
+                  <div className="h-48 relative">
+                    <img 
+                      src={`https://picsum.photos/seed/${station.id}/800/600`} 
+                      alt={station.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-4 left-4">
+                      <Badge className="bg-emerald-500/90 backdrop-blur-md text-white border-none font-bold">
+                        {station.type} Unit
+                      </Badge>
                     </div>
                   </div>
-                  <p className="text-slate-500 text-sm flex items-center gap-1 mb-6">
-                    <MapPin className="h-3 w-3 text-emerald-500" />
-                    {station.location}
-                  </p>
-                  
-                  <div className="flex gap-3">
-                    <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20" suppressHydrationWarning>
-                      <Link href={`/stations/${station.id}`}>Book Now</Link>
-                    </Button>
-                    <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
-                      Rate
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                  <CardContent className="p-6">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-bold text-xl text-slate-900 truncate pr-2">{station.name}</h3>
+                      <div className="flex items-center text-amber-500 font-bold text-sm">
+                        <Star className="h-3 w-3 fill-amber-500 mr-1" />
+                        4.8
+                      </div>
+                    </div>
+                    <p className="text-slate-500 text-sm flex items-center gap-1 mb-6">
+                      <MapPin className="h-3 w-3 text-emerald-500" />
+                      {station.address}
+                    </p>
+                    
+                    <div className="flex gap-3">
+                      <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20" suppressHydrationWarning>
+                        <Link href={`/stations/${station.id}`}>Book Now</Link>
+                      </Button>
+                      <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
+                        Rate
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Recent Activity / Shield Section */}
@@ -141,11 +165,11 @@ export default function UserDashboard() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Verified Safety</h3>
-                  <p className="text-slate-500 text-sm">All our stations undergo weekly inspections.</p>
+                  <p className="text-slate-500 text-sm">Every station is approved by administrators.</p>
                 </div>
               </div>
               <p className="text-slate-600 leading-relaxed text-sm">
-                ChargeConnect ensures every station in our network meets the highest standards for charging speed and equipment safety. Your safety is our priority.
+                ChargeConnect ensuring every live station meets our rigorous standards. We verify equipment status and location accuracy before any station becomes public.
               </p>
             </CardContent>
           </Card>
@@ -160,12 +184,12 @@ export default function UserDashboard() {
                   </div>
                   <div>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">In Progress</p>
-                    <p className="font-bold text-slate-900">EcoCharge Central #4</p>
+                    <p className="font-bold text-slate-900">Waiting for check-in</p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-xl font-bold text-emerald-600 font-headline">{mounted ? '82%' : '...'}</p>
-                  <p className="text-[10px] text-slate-400">12 min left</p>
+                  <p className="text-xl font-bold text-emerald-600 font-headline">{mounted ? '0%' : '...'}</p>
+                  <p className="text-[10px] text-slate-400">Ready</p>
                 </div>
               </div>
             </CardContent>

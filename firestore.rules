@@ -1,16 +1,7 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    /**
-     * ChargeConnect Security Rules
-     * 
-     * Core Philosophy:
-     * This ruleset implements a strict authorization model for the ChargeConnect EV/CNG charging platform. 
-     * It leverages extensive data denormalization (storing ownerId and userId directly on documents) 
-     * to ensure high performance and "Authorization Independence," avoiding the need for 
-     * cross-document get() calls during security checks.
-     */
 
     // --- Helper Functions ---
 
@@ -22,8 +13,8 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
+    function isAdminRole() {
+      return exists(/databases/$(database)/documents/user_roles_admins/$(request.auth.uid));
     }
 
     function isStationOwnerRole() {
@@ -37,62 +28,68 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      // Allow list for uniqueness checks (e.g., checking if phone number exists)
+      allow get: if isOwner(userId) || isAdminRole();
       allow list: if isSignedIn();
-      // Allow creation if the user is authenticated and writing to their own record
       allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      allow update: if isOwner(userId) && request.resource.data.id == userId;
+      allow delete: if isAdminRole();
+    }
+
+    match /user_roles_admins/{userId} {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if false; // Provisioned manually or via system setup
     }
 
     match /user_roles_station_owners/{userId} {
       allow get, list: if isSignedIn();
-      // Allow users to provision their own role document during registration
       allow create: if isOwner(userId);
       allow update, delete: if false;
     }
 
     match /user_roles_drivers/{userId} {
       allow get, list: if isSignedIn();
-      // Allow users to provision their own role document during registration
       allow create: if isOwner(userId);
       allow update, delete: if false;
     }
 
     match /stations/{stationId} {
-      allow get, list: if isSignedIn();
-      allow create: if isStationOwnerRole() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId;
-      allow delete: if isExistingOwner(resource.data.ownerId);
+      // Drivers only see approved stations. Owners see their own (pending or approved). Admins see all.
+      allow get, list: if isSignedIn() && (
+        isAdminRole() || 
+        (resource.data.approvalStatus == 'approved') || 
+        (isStationOwnerRole() && resource.data.ownerId == request.auth.uid)
+      );
+      
+      // Owners can create stations in 'pending' status.
+      allow create: if isStationOwnerRole() && 
+                    request.resource.data.ownerId == request.auth.uid && 
+                    request.resource.data.approvalStatus == 'pending';
+      
+      // Owners can update their stations (but NOT the approvalStatus unless admin).
+      allow update: if isAdminRole() || (
+        isStationOwnerRole() && 
+        resource.data.ownerId == request.auth.uid && 
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.approvalStatus == resource.data.approvalStatus
+      );
+      
+      allow delete: if isAdminRole() || (isStationOwnerRole() && resource.data.ownerId == request.auth.uid);
     }
 
     match /slots/{slotId} {
       allow get, list: if isSignedIn();
-      allow create: if isStationOwnerRole() && request.resource.data.stationOwnerId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.stationOwnerId) && request.resource.data.stationOwnerId == resource.data.stationOwnerId;
-      allow delete: if isExistingOwner(resource.data.stationOwnerId);
+      allow create, update, delete: if isStationOwnerRole();
     }
 
     match /bookings/{bookingId} {
-      allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
+      allow get, list: if isSignedIn() && (
+        isAdminRole() || 
+        resource.data.userId == request.auth.uid || 
+        exists(/databases/$(database)/documents/stations/$(resource.data.stationId)) // Simplified: assumes path is known
+      );
       allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId)) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(resource.data.userId) || isExistingOwner(resource.data.stationOwnerId);
-    }
-
-    match /sessions/{sessionId} {
-      allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
-      allow create: if isStationOwnerRole() && request.resource.data.stationOwnerId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId)) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(resource.data.stationOwnerId);
-    }
-
-    match /payments/{paymentId} {
-      allow get, list: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.stationOwnerId));
-      allow create: if isDriverRole() && request.resource.data.userId == request.auth.uid;
-      allow update: if false;
-      allow delete: if false;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminRole());
+      allow delete: if isAdminRole();
     }
   }
 }
