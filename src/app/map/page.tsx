@@ -24,6 +24,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
 import { collection, query, where } from 'firebase/firestore'
+import { useToast } from '@/hooks/use-toast'
 
 // Dynamically import the Map logic to isolate Leaflet.
 const MapInstance = dynamic(
@@ -36,9 +37,11 @@ const MapInstance = dynamic(
 
 export default function MapPage() {
   const db = useFirestore();
+  const { toast } = useToast();
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [mounted, setMounted] = useState(false);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([20.5937, 78.9629]);
 
   useEffect(() => {
     setMounted(true);
@@ -68,6 +71,36 @@ export default function MapPage() {
     setSelectedStation(station);
   }, []);
 
+  // Handle real-time user location fetch
+  const handleLocateUser = () => {
+    if (!navigator.geolocation) {
+      toast({
+        variant: "destructive",
+        title: "Geolocation Error",
+        description: "Your browser doesn't support geolocation services."
+      });
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const newCenter: [number, number] = [position.coords.latitude, position.coords.longitude];
+        setMapCenter(newCenter);
+        toast({
+          title: "Location Verified",
+          description: "Centering grid on your current coordinates."
+        });
+      },
+      (error) => {
+        toast({
+          variant: "destructive",
+          title: "Access Restricted",
+          description: "Please enable location permissions to use this feature."
+        });
+      }
+    );
+  };
+
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <UserSidebar />
@@ -77,7 +110,11 @@ export default function MapPage() {
           <>
             {/* Persistent Map Layer: Stays mounted in a stable container */}
             <div className="absolute inset-0 z-0">
-              <MapInstance stations={mapStations} onSelectStation={handleSelectStation} />
+              <MapInstance 
+                stations={mapStations} 
+                onSelectStation={handleSelectStation} 
+                center={mapCenter}
+              />
             </div>
 
             {/* Top Controls Overlay */}
@@ -145,6 +182,7 @@ export default function MapPage() {
                       <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer rounded-2xl bg-white overflow-hidden group" onClick={() => {
                         handleSelectStation(station);
                         setViewMode('map');
+                        setMapCenter([station.latitude, station.longitude]);
                       }}>
                         <CardContent className="p-4 flex items-center justify-between">
                           <div className="flex items-center gap-4">
@@ -177,6 +215,7 @@ export default function MapPage() {
                 <Button 
                   size="icon" 
                   className="h-12 w-12 rounded-2xl bg-white text-slate-600 hover:bg-slate-50 shadow-2xl border border-slate-200"
+                  onClick={handleLocateUser}
                   suppressHydrationWarning
                 >
                   <Locate className="h-5 w-5" />
@@ -244,7 +283,12 @@ export default function MapPage() {
                       <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-2xl font-black uppercase tracking-widest text-[11px] h-14 shadow-xl shadow-emerald-500/20 text-white" suppressHydrationWarning>
                         <Link href={`/stations/${selectedStation.id}`}>Book Now</Link>
                       </Button>
-                      <Button variant="outline" className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50" suppressHydrationWarning>
+                      <Button 
+                        variant="outline" 
+                        className="h-14 w-14 rounded-2xl border-slate-200 hover:bg-slate-50" 
+                        onClick={() => setMapCenter([selectedStation.latitude, selectedStation.longitude])}
+                        suppressHydrationWarning
+                      >
                         <Navigation className="h-6 w-6 text-emerald-500" />
                       </Button>
                     </div>
