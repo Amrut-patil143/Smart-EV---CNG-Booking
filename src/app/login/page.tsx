@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Zap, ArrowRight, Github, Loader2 } from 'lucide-react'
+import { Zap, ArrowRight, Github, Loader2, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -32,9 +32,20 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (mounted && !isUserLoading && user) {
-      router.push('/');
+      // Check role and redirect if already logged in
+      const checkRole = async () => {
+        if (!db || !user) return;
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (userDoc.exists()) {
+          const role = userDoc.data().role;
+          if (role === 'admin') router.push('/admin/dashboard');
+          else if (role === 'station_owner') router.push('/owner/dashboard');
+          else router.push('/');
+        }
+      };
+      checkRole();
     }
-  }, [mounted, user, isUserLoading, router]);
+  }, [mounted, user, isUserLoading, router, db]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +102,16 @@ export default function LoginPage() {
     }
   };
 
+  // Shortcut for development admin login
+  const handleAdminShortcut = () => {
+    setEmail('admin@gmail.com');
+    setPassword('admin123');
+    toast({
+      title: "Admin Credentials Set",
+      description: "Click 'Access Account' to enter the System Controller.",
+    });
+  };
+
   if (!mounted || isUserLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -113,10 +134,10 @@ export default function LoginPage() {
           </div>
           <div className="space-y-2">
             <CardTitle className="text-3xl font-bold font-headline tracking-tighter">
-              Welcome back
+              Secure Access
             </CardTitle>
             <CardDescription className="text-slate-500 font-medium">
-              Log in to manage your sustainable journey.
+              Log in to your energy dashboard.
             </CardDescription>
           </div>
         </CardHeader>
@@ -166,17 +187,17 @@ export default function LoginPage() {
 
           <div className="relative py-4">
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-100" /></div>
-            <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-400"><span className="bg-white px-4">Social Connect</span></div>
+            <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-400"><span className="bg-white px-4">Administration</span></div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" className="h-12 rounded-2xl font-bold border-slate-200 text-slate-600 hover:bg-slate-50">
-              <Github className="mr-2 h-4 w-4" /> Github
-            </Button>
-            <Button variant="outline" className="h-12 rounded-2xl font-bold border-slate-200 text-slate-600 hover:bg-slate-50">
-              Google
-            </Button>
-          </div>
+          <Button 
+            variant="outline" 
+            className="w-full h-12 rounded-2xl font-bold border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-2"
+            onClick={handleAdminShortcut}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Admin Credentials Shortcut
+          </Button>
         </CardContent>
         <CardFooter className="bg-slate-50/50 p-10 flex flex-col space-y-4 border-t border-slate-100">
           <p className="text-center text-sm font-medium text-slate-500">
