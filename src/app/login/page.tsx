@@ -9,7 +9,7 @@ import { Zap, ArrowRight, Github, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, useFirestore } from '@/firebase'
+import { useAuth, useFirestore, useUser } from '@/firebase'
 import { signInWithEmailAndPassword } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
@@ -18,6 +18,7 @@ export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
   const db = useFirestore();
+  const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   
   const [loading, setLoading] = useState(false);
@@ -29,18 +30,22 @@ export default function LoginPage() {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (mounted && !isUserLoading && user) {
+      router.push('/');
+    }
+  }, [mounted, user, isUserLoading, router]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth || !db) return;
 
     setLoading(true);
     try {
-      // 1. Authenticate with Firebase Auth
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
+      const authUser = userCredential.user;
 
-      // 2. Fetch User Profile to determine role
-      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      const userDoc = await getDoc(doc(db, 'users', authUser.uid));
       
       let actualRole = 'user';
       let userName = 'User';
@@ -50,8 +55,7 @@ export default function LoginPage() {
         actualRole = userData.role;
         userName = userData.firstName || 'User';
       } else {
-        // Check for Admin specifically if not in general users collection
-        const adminDoc = await getDoc(doc(db, 'user_roles_admins', user.uid));
+        const adminDoc = await getDoc(doc(db, 'user_roles_admins', authUser.uid));
         if (adminDoc.exists()) {
           actualRole = 'admin';
         } else {
@@ -59,7 +63,6 @@ export default function LoginPage() {
         }
       }
 
-      // 3. Redirect based on actual database role
       if (actualRole === 'admin') {
         router.push('/admin/dashboard');
       } else if (actualRole === 'station_owner') {
@@ -88,7 +91,13 @@ export default function LoginPage() {
     }
   };
 
-  if (!mounted) return null;
+  if (!mounted || isUserLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4 font-body">

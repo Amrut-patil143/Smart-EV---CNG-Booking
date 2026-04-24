@@ -7,15 +7,29 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where } from 'firebase/firestore'
 
 export default function StationsListPage() {
   const db = useFirestore();
+  const router = useRouter();
+  const { user, isUserLoading } = useUser();
+  const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'EV' | 'CNG'>('ALL');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted && !isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [mounted, user, isUserLoading, router]);
 
   const stationsQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -23,6 +37,14 @@ export default function StationsListPage() {
   }, [db]);
 
   const { data: stations, isLoading } = useCollection(stationsQuery);
+
+  if (!mounted || isUserLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   const filteredStations = stations?.filter(s => {
     const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 

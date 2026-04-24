@@ -18,6 +18,7 @@ import {
   Loader2
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
@@ -25,12 +26,19 @@ import { collection, query, where, limit } from 'firebase/firestore'
 
 export default function UserDashboard() {
   const [mounted, setMounted] = useState(false);
+  const router = useRouter();
   const db = useFirestore();
-  const { user: authUser } = useUser();
+  const { user, isUserLoading } = useUser();
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (mounted && !isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [mounted, user, isUserLoading, router]);
 
   const stationsQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -42,6 +50,14 @@ export default function UserDashboard() {
   }, [db]);
 
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+
+  if (!mounted || isUserLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   const stats = [
     { title: "Nearby Hubs", value: stations?.length?.toString() || "0", icon: MapPin, color: "text-blue-500" },
@@ -55,7 +71,6 @@ export default function UserDashboard() {
       <UserSidebar />
       
       <main className="flex-1 p-4 lg:p-8 pt-20 lg:pt-8 overflow-x-hidden">
-        {/* Welcome Banner */}
         <section className="relative mb-10 overflow-hidden rounded-[2rem] shadow-2xl">
           <div className="absolute inset-0 gradient-header opacity-90" />
           <div className="absolute top-0 right-0 w-1/2 h-full bg-[url('https://picsum.photos/seed/bg/800/400')] bg-cover opacity-20 mix-blend-overlay" />
@@ -65,7 +80,7 @@ export default function UserDashboard() {
               <TrendingUp className="mr-2 h-3 w-3" /> System Optimized
             </Badge>
             <h1 className="text-4xl lg:text-5xl font-bold font-headline mb-4">
-              Welcome Back, <span className="text-emerald-300">{mounted && authUser?.displayName?.split(' ')[0] || "Driver"}</span>
+              Welcome Back, <span className="text-emerald-300">{user?.displayName?.split(' ')[0] || "Driver"}</span>
             </h1>
             <p className="text-blue-50 text-lg max-w-xl mb-8 opacity-90">
               Your network is ready. Explore approved high-speed energy stations near you.
@@ -77,7 +92,6 @@ export default function UserDashboard() {
           </div>
         </section>
 
-        {/* Stats Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
           {stats.map((stat, idx) => (
             <Card key={idx} className="border-none shadow-sm hover:shadow-md transition-all rounded-[1.5rem]">
@@ -88,13 +102,12 @@ export default function UserDashboard() {
                   </div>
                 </div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{stat.title}</p>
-                <h3 className="text-2xl font-bold font-headline mt-1 text-slate-900">{mounted ? stat.value : '...'}</h3>
+                <h3 className="text-2xl font-bold font-headline mt-1 text-slate-900">{stat.value}</h3>
               </CardContent>
             </Card>
           ))}
         </section>
 
-        {/* Nearby Stations Horizontal Scroll */}
         <section className="mb-12">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold font-headline text-slate-900">Approved Stations</h2>
@@ -155,7 +168,6 @@ export default function UserDashboard() {
           )}
         </section>
 
-        {/* Recent Activity / Shield Section */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <Card className="border-none shadow-sm rounded-[2rem] bg-emerald-50/50">
             <CardContent className="p-8">
@@ -188,7 +200,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-xl font-bold text-emerald-600 font-headline">{mounted ? '0%' : '...'}</p>
+                  <p className="text-xl font-bold text-emerald-600 font-headline">0%</p>
                   <p className="text-[10px] text-slate-400">Ready</p>
                 </div>
               </div>
