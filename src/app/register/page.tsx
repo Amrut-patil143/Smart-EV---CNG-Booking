@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Button } from '@/components/ui/button'
@@ -5,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Zap, ArrowRight, User, Store, Mail, Phone, Loader2 } from 'lucide-react'
+import { Zap, ArrowRight, User, Store, Mail, Phone, Loader2, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -45,7 +46,6 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!auth || !db) return;
 
-    // Strict Email Format Validation
     if (!formData.email.toLowerCase().endsWith('@gmail.com')) {
       toast({
         variant: "destructive",
@@ -57,44 +57,41 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
-      // 1. Create User with Firebase Auth
-      // This signs the user in, providing the UID needed for Firestore rules
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
-      // 2. Authenticated Uniqueness Check for Phone Number
-      // Since the user is now signed in, the security rules will allow this list operation
       const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
       const phoneSnapshot = await getDocs(phoneQuery);
       
       if (!phoneSnapshot.empty) {
-        // If phone exists, throw error. 
-        // Note: In a production app, we might delete the auth account here if phone is non-unique
         throw new Error('This phone number is already registered to another account.');
       }
 
-      // 3. Update Auth Profile
       await updateProfile(user, {
         displayName: `${formData.firstName} ${formData.lastName}`,
       });
 
-      // 4. Send Email Verification
       await sendEmailVerification(user);
 
-      // 5. Save Extended User Profile to Firestore
+      const isSystemAdmin = formData.email.toLowerCase() === 'admin@gmail.com';
+
       await setDoc(doc(db, 'users', user.uid), {
         id: user.uid,
         email: formData.email,
         phoneNumber: formData.phoneNumber,
         firstName: formData.firstName,
         lastName: formData.lastName,
-        role: role === 'owner' ? 'station_owner' : 'user',
+        role: isSystemAdmin ? 'admin' : (role === 'owner' ? 'station_owner' : 'user'),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      // 6. Assign Role in DBAC Collections
-      if (role === 'owner') {
+      if (isSystemAdmin) {
+        await setDoc(doc(db, 'user_roles_admins', user.uid), {
+          uid: user.uid,
+          assignedAt: serverTimestamp(),
+        });
+      } else if (role === 'owner') {
         await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
           uid: user.uid,
           assignedAt: serverTimestamp(),
@@ -108,7 +105,7 @@ export default function RegisterPage() {
 
       setIsVerificationSent(true);
       toast({
-        title: "Account Created",
+        title: isSystemAdmin ? "Admin Initialized" : "Account Created",
         description: "Verification email sent. Please check your inbox.",
       });
 
@@ -197,24 +194,36 @@ export default function RegisterPage() {
             <p className="text-slate-500 mt-2 font-medium">Join our energy network today.</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-inner">
-            <button 
-              className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
-              onClick={() => setRole('user')}
-              suppressHydrationWarning
-            >
-              <User className="h-4 w-4" />
-              Driver
-            </button>
-            <button 
-              className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
-              onClick={() => setRole('owner')}
-              suppressHydrationWarning
-            >
-              <Store className="h-4 w-4" />
-              Owner
-            </button>
-          </div>
+          {formData.email.toLowerCase() === 'admin@gmail.com' ? (
+             <div className="mb-10 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-4">
+               <div className="p-2 bg-emerald-500 rounded-xl">
+                 <ShieldCheck className="h-5 w-5 text-white" />
+               </div>
+               <div>
+                 <p className="text-xs font-black uppercase text-emerald-600 tracking-widest">Admin Registration</p>
+                 <p className="text-[10px] text-emerald-500 font-medium">This email is reserved for system administration.</p>
+               </div>
+             </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-inner">
+              <button 
+                className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
+                onClick={() => setRole('user')}
+                suppressHydrationWarning
+              >
+                <User className="h-4 w-4" />
+                Driver
+              </button>
+              <button 
+                className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
+                onClick={() => setRole('owner')}
+                suppressHydrationWarning
+              >
+                <Store className="h-4 w-4" />
+                Owner
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleRegister} className="space-y-5">
             <div className="grid grid-cols-2 gap-4">

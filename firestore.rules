@@ -30,14 +30,16 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdminRole();
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isOwner(userId);
       allow update: if isOwner(userId) && request.resource.data.id == userId;
       allow delete: if isAdminRole();
     }
 
     match /user_roles_admins/{userId} {
       allow get: if isSignedIn();
-      allow list, create, update, delete: if false; 
+      // Allow creation only if the user's email matches the master admin email
+      allow create: if isOwner(userId) && request.auth.token.email == 'admin@gmail.com';
+      allow list, update, delete: if false; 
     }
 
     match /user_roles_station_owners/{userId} {
@@ -53,8 +55,6 @@ service cloud.firestore {
     }
 
     match /stations/{stationId} {
-      // Read access: Approved stations are public. 
-      // Admins and Owners can see their specific (including pending) stations.
       allow read: if (resource.data.approvalStatus == 'approved') || (
         isSignedIn() && (
           isAdminRole() || 
@@ -62,12 +62,10 @@ service cloud.firestore {
         )
       );
       
-      // Owners can create stations in 'pending' status.
       allow create: if isStationOwnerRole() && 
                     request.resource.data.ownerId == request.auth.uid && 
                     request.resource.data.approvalStatus == 'pending';
       
-      // Update logic: Admin can update anything. Owners can update their own if they don't change status.
       allow update: if isAdminRole() || (
         isStationOwnerRole() && 
         resource.data.ownerId == request.auth.uid && 
