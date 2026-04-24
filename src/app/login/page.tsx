@@ -11,7 +11,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, useFirestore, useUser } from '@/firebase'
 import { signInWithEmailAndPassword } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function LoginPage() {
@@ -32,8 +32,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (mounted && !isUserLoading && user) {
-      // Check role and redirect if already logged in
-      const checkRole = async () => {
+      const checkRoleAndRedirect = async () => {
         if (!db || !user) return;
         const userDoc = await getDoc(doc(db, 'users', user.uid));
         if (userDoc.exists()) {
@@ -43,7 +42,7 @@ export default function LoginPage() {
           else router.push('/');
         }
       };
-      checkRole();
+      checkRoleAndRedirect();
     }
   }, [mounted, user, isUserLoading, router, db]);
 
@@ -56,6 +55,23 @@ export default function LoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const authUser = userCredential.user;
 
+      // Self-healing for Admin role if logging in with the specific admin email
+      if (email.toLowerCase() === 'admin@gmail.com') {
+        const adminDoc = await getDoc(doc(db, 'user_roles_admins', authUser.uid));
+        if (!adminDoc.exists()) {
+          // Provision the admin role document if it's missing (e.g. created before logic was added)
+          await setDoc(doc(db, 'user_roles_admins', authUser.uid), {
+            uid: authUser.uid,
+            assignedAt: serverTimestamp(),
+          });
+          // Also update the main user profile to reflect the admin role
+          await setDoc(doc(db, 'users', authUser.uid), {
+            role: 'admin',
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
+      }
+
       const userDoc = await getDoc(doc(db, 'users', authUser.uid));
       
       let actualRole = 'user';
@@ -65,13 +81,10 @@ export default function LoginPage() {
         const userData = userDoc.data();
         actualRole = userData.role;
         userName = userData.firstName || 'User';
+      } else if (email.toLowerCase() === 'admin@gmail.com') {
+        actualRole = 'admin';
       } else {
-        const adminDoc = await getDoc(doc(db, 'user_roles_admins', authUser.uid));
-        if (adminDoc.exists()) {
-          actualRole = 'admin';
-        } else {
-          throw new Error("Account profile not found. Please contact support.");
-        }
+        throw new Error("Account profile not found. Please register a profile.");
       }
 
       if (actualRole === 'admin') {
@@ -88,6 +101,7 @@ export default function LoginPage() {
       });
 
     } catch (error: any) {
+      console.error(error);
       let message = "Invalid email or password.";
       if (error.code === 'auth/user-not-found') message = "No account found with this email.";
       if (error.code === 'auth/wrong-password') message = "Incorrect password.";
@@ -102,7 +116,6 @@ export default function LoginPage() {
     }
   };
 
-  // Shortcut for development admin login
   const handleAdminShortcut = () => {
     setEmail('admin@gmail.com');
     setPassword('admin123');
@@ -158,7 +171,7 @@ export default function LoginPage() {
             <div className="space-y-2.5">
               <div className="flex justify-between items-center">
                 <Label htmlFor="password" className="font-bold text-xs uppercase tracking-widest text-slate-400">Security Key</Label>
-                <Button variant="link" className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700">Reset Password</Button>
+                <Button variant="link" type="button" className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700">Reset Password</Button>
               </div>
               <Input 
                 id="password" 

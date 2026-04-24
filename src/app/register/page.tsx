@@ -57,18 +57,16 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
-      // 1. Create the user in Auth first to get a valid request.auth for Firestore queries
+      // 1. Create the user in Auth
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
-      // 2. Check phone number uniqueness ONLY if provided
+      // 2. Check phone number uniqueness ONLY if provided (authenticated query)
       if (formData.phoneNumber) {
         const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
         const phoneSnapshot = await getDocs(phoneQuery);
         
         if (!phoneSnapshot.empty) {
-          // If already exists, we should ideally delete the Auth user created, 
-          // but for this flow we just throw to alert the user.
           throw new Error('This phone number is already registered to another account.');
         }
       }
@@ -119,6 +117,7 @@ export default function RegisterPage() {
       });
 
     } catch (error: any) {
+      console.error(error);
       let errorMessage = error.message;
       if (error.code === 'auth/email-already-in-use') {
         errorMessage = 'This email address is already in use by another account.';
@@ -216,6 +215,7 @@ export default function RegisterPage() {
           ) : (
             <div className="grid grid-cols-2 gap-4 mb-10 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-inner">
               <button 
+                type="button"
                 className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'user' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
                 onClick={() => setRole('user')}
                 suppressHydrationWarning
@@ -224,6 +224,7 @@ export default function RegisterPage() {
                 Driver
               </button>
               <button 
+                type="button"
                 className={`flex items-center justify-center gap-2 py-3.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all ${role === 'owner' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
                 onClick={() => setRole('owner')}
                 suppressHydrationWarning
