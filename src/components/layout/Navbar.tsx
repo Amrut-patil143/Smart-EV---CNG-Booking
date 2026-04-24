@@ -10,10 +10,31 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useAuth, useUser } from '@/firebase'
+import { signOut } from 'firebase/auth'
+import { useRouter } from 'next/navigation'
 
 export function Navbar() {
-  const [isLoggedIn] = useState(true);
+  const auth = useAuth()
+  const { user, isUserLoading } = useUser()
+  const router = useRouter()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth)
+      router.push('/login')
+    } catch (error) {
+      console.error('Error signing out:', error)
+    }
+  }
+
+  if (!mounted) return null
 
   return (
     <nav className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b">
@@ -32,7 +53,7 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
-          {isLoggedIn ? (
+          {user ? (
             <>
               <Button variant="ghost" size="icon" className="text-slate-500 hover:text-primary">
                 <Bell className="h-5 w-5" />
@@ -41,15 +62,15 @@ export function Navbar() {
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="rounded-full flex items-center gap-2 pl-2 pr-4 border hover:bg-slate-50">
                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs border border-primary/20">
-                      JD
+                      {user.displayName?.charAt(0) || user.email?.charAt(0) || 'U'}
                     </div>
-                    <span className="text-xs font-bold text-slate-700 hidden sm:inline">John Doe</span>
+                    <span className="text-xs font-bold text-slate-700 hidden sm:inline">{user.displayName || 'User'}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 p-2 rounded-xl">
                   <div className="px-2 py-3 mb-1">
-                    <p className="text-sm font-bold">John Doe</p>
-                    <p className="text-xs text-slate-500">john.doe@example.com</p>
+                    <p className="text-sm font-bold">{user.displayName || 'Member'}</p>
+                    <p className="text-xs text-slate-500">{user.email}</p>
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="rounded-lg py-2.5 font-medium cursor-pointer">
@@ -59,7 +80,10 @@ export function Navbar() {
                     <Link href="/bookings">My Reservations</Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive rounded-lg py-2.5 font-medium cursor-pointer">
+                  <DropdownMenuItem 
+                    className="text-destructive rounded-lg py-2.5 font-medium cursor-pointer"
+                    onClick={handleLogout}
+                  >
                     <LogOut className="mr-2 h-4 w-4" />
                     Logout
                   </DropdownMenuItem>

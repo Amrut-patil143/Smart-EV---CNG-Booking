@@ -14,16 +14,19 @@ import {
   ShieldAlert
 } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useState, useEffect } from 'react'
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { useUser } from '@/firebase'
+import { useUser, useAuth } from '@/firebase'
+import { signOut } from 'firebase/auth'
 
 export function UserSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
   const { user } = useUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -31,6 +34,15 @@ export function UserSidebar() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, href: '/' },
@@ -81,7 +93,10 @@ export function UserSidebar() {
           {(!isCollapsed || pathname === '/') && <span className="font-semibold text-xs uppercase tracking-widest">Admin Portal</span>}
         </Link>
         
-        <button className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all">
+        <button 
+          onClick={handleLogout}
+          className="flex items-center gap-3 px-3 py-3 w-full rounded-xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all"
+        >
           <LogOut className="h-5 w-5" />
           {(!isCollapsed || pathname === '/') && <span className="font-semibold">Logout</span>}
         </button>

@@ -15,14 +15,27 @@ import {
   ChevronRight
 } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
+import { useAuth } from '@/firebase'
+import { signOut } from 'firebase/auth'
 
 export function OwnerSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, href: '/owner/dashboard' },
@@ -77,10 +90,13 @@ export function OwnerSidebar() {
       </nav>
 
       <div className="p-4 border-t border-white/10">
-        <button className={cn(
-          "flex items-center gap-3 px-3 py-3 w-full rounded-lg text-white/70 hover:bg-destructive/20 hover:text-destructive-foreground transition-all",
-          isCollapsed ? "justify-center" : ""
-        )}>
+        <button 
+          onClick={handleLogout}
+          className={cn(
+            "flex items-center gap-3 px-3 py-3 w-full rounded-lg text-white/70 hover:bg-destructive/20 hover:text-destructive-foreground transition-all",
+            isCollapsed ? "justify-center" : ""
+          )}
+        >
           <LogOut className="h-5 w-5" />
           {!isCollapsed && <span className="font-medium">Logout</span>}
         </button>

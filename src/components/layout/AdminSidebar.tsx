@@ -15,14 +15,27 @@ import {
   CreditCard
 } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
+import { useAuth } from '@/firebase'
+import { signOut } from 'firebase/auth'
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
 
   const menuItems = [
     { name: 'Global Overview', icon: LayoutDashboard, href: '/admin/dashboard' },
@@ -37,7 +50,7 @@ export function AdminSidebar() {
   return (
     <aside className={cn(
       "h-screen sticky top-0 bg-[#020617] text-slate-200 transition-all duration-300 flex flex-col z-40 shadow-2xl border-r border-slate-800",
-      isCollapsed ? "width-20" : "w-72"
+      isCollapsed ? "w-20" : "w-72"
     )}>
       <div className="p-8 flex items-center justify-between">
         {!isCollapsed && (
@@ -51,6 +64,7 @@ export function AdminSidebar() {
           size="icon" 
           className="text-slate-400 hover:text-white hover:bg-white/5"
           onClick={() => setIsCollapsed(!isCollapsed)}
+          suppressHydrationWarning
         >
           {isCollapsed ? <ChevronRight /> : <ChevronLeft />}
         </Button>
@@ -87,10 +101,13 @@ export function AdminSidebar() {
             </div>
           </div>
         </div>
-        <button className={cn(
-          "flex items-center gap-3 px-4 py-3.5 w-full rounded-2xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all font-bold text-sm",
-          isCollapsed ? "justify-center" : ""
-        )}>
+        <button 
+          onClick={handleLogout}
+          className={cn(
+            "flex items-center gap-3 px-4 py-3.5 w-full rounded-2xl text-slate-400 hover:bg-destructive/10 hover:text-destructive transition-all font-bold text-sm",
+            isCollapsed ? "justify-center" : ""
+          )}
+        >
           <LogOut className="h-5 w-5" />
           {!isCollapsed && <span>Sign Out</span>}
         </button>
