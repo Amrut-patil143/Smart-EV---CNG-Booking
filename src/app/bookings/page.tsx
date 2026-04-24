@@ -189,9 +189,6 @@ export default function BookingsPage() {
             <h1 className="text-5xl font-bold font-headline text-slate-900 tracking-tighter">My Reservations</h1>
             <p className="text-slate-500 mt-2 text-xl font-medium">Real-time status of your energy bookings</p>
           </div>
-          <Button variant="outline" className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[10px] border-slate-200 bg-white">
-            Download Activity Logs
-          </Button>
         </div>
 
         <Tabs defaultValue="active" onValueChange={setActiveTab} className="space-y-10">
