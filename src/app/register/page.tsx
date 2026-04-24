@@ -6,13 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Zap, ArrowRight, Github, User, Store, Mail } from 'lucide-react'
+import { Zap, ArrowRight, Github, User, Store, Mail, Phone } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, useFirestore } from '@/firebase'
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth'
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, getDocs, collection, query, where } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function RegisterPage() {
@@ -30,6 +30,7 @@ export default function RegisterPage() {
     firstName: '',
     lastName: '',
     email: '',
+    phoneNumber: '',
     password: '',
   });
 
@@ -47,19 +48,32 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
+      // 1. Uniqueness Check for Phone Number in Firestore
+      const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
+      const phoneSnapshot = await getDocs(phoneQuery);
+      
+      if (!phoneSnapshot.empty) {
+        throw new Error('This phone number is already registered to another account.');
+      }
+
+      // 2. Create User with Firebase Auth (Handles Email Uniqueness automatically)
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
+      // 3. Update Auth Profile
       await updateProfile(user, {
         displayName: `${formData.firstName} ${formData.lastName}`,
       });
 
+      // 4. Send Email Verification
       await sendEmailVerification(user);
       setIsVerificationSent(true);
 
+      // 5. Save Extended User Profile to Firestore
       await setDoc(doc(db, 'users', user.uid), {
         id: user.uid,
         email: formData.email,
+        phoneNumber: formData.phoneNumber,
         firstName: formData.firstName,
         lastName: formData.lastName,
         role: role === 'owner' ? 'station_owner' : 'user',
@@ -67,6 +81,7 @@ export default function RegisterPage() {
         updatedAt: serverTimestamp(),
       });
 
+      // 6. Assign Role in DBAC Collections
       if (role === 'owner') {
         await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
           uid: user.uid,
@@ -85,10 +100,15 @@ export default function RegisterPage() {
       });
 
     } catch (error: any) {
+      let errorMessage = error.message;
+      if (error.code === 'auth/email-already-in-use') {
+        errorMessage = 'This email address is already in use by another account.';
+      }
+      
       toast({
         variant: "destructive",
         title: "Registration Failed",
-        description: error.message || "Something went wrong. Please try again.",
+        description: errorMessage || "Something went wrong. Please try again.",
       });
     } finally {
       setLoading(false);
@@ -214,16 +234,37 @@ export default function RegisterPage() {
             
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="john@example.com" 
-                required 
-                className="h-11 rounded-xl"
-                value={formData.email}
-                onChange={handleInputChange}
-                suppressHydrationWarning
-              />
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  id="email" 
+                  type="email" 
+                  placeholder="john@example.com" 
+                  required 
+                  className="h-11 rounded-xl pl-10"
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  suppressHydrationWarning
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber">Phone Number</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  id="phoneNumber" 
+                  type="tel" 
+                  placeholder="+1234567890" 
+                  required 
+                  className="h-11 rounded-xl pl-10"
+                  value={formData.phoneNumber}
+                  onChange={handleInputChange}
+                  suppressHydrationWarning
+                />
+              </div>
+              <p className="text-[10px] text-slate-400">Must be a unique mobile number.</p>
             </div>
 
             <div className="space-y-2">
