@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useEffect, useRef, memo } from 'react'
@@ -30,6 +31,7 @@ function MapInstance({ stations, onSelectStation, center, userLocation }: MapIns
       zoom: 13,
       zoomControl: false,
       scrollWheelZoom: true,
+      tap: false // Disable tap handler which can interfere with mobile clicks
     })
 
     // Add Tile Layer
@@ -117,15 +119,11 @@ function MapInstance({ stations, onSelectStation, center, userLocation }: MapIns
           iconAnchor: [20, 40],
         })
       })
-      .on('click', () => onSelectStation(station))
+      .on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectStation(station);
+      })
       .addTo(map);
-
-      marker.bindPopup(`
-        <div class="p-1">
-          <p style="margin: 0; font-weight: bold; color: #0f172a;">${station.name}</p>
-          <p style="margin: 4px 0 0 0; font-size: 12px; color: #10b981; font-weight: bold;">${station.price}</p>
-        </div>
-      `)
 
       markersRef.current.push(marker)
     })

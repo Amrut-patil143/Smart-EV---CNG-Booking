@@ -41,6 +41,7 @@ export default function MapPage() {
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [mounted, setMounted] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const [mapCenter, setMapCenter] = useState<[number, number]>([20.5937, 78.9629]);
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
 
@@ -57,19 +58,28 @@ export default function MapPage() {
 
   // Map markers expect lat/lng
   const mapStations = useMemo(() => {
-    return stations?.map(s => ({
+    const filtered = stations?.filter(s => 
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      s.address.toLowerCase().includes(searchTerm.toLowerCase())
+    ) || [];
+
+    return filtered.map(s => ({
       ...s,
       lat: s.latitude,
       lng: s.longitude,
       price: `₹${s.pricePerUnit}/unit`,
       status: s.status || 'Available',
       rating: 4.8 // Mock rating for UI consistency
-    })) || [];
-  }, [stations]);
+    }));
+  }, [stations, searchTerm]);
 
   // Stable callback to prevent MapInstance remounts
   const handleSelectStation = useCallback((station: any) => {
     setSelectedStation(station);
+    if (station) {
+      // Offset center slightly so marker is visible above the bottom panel
+      setMapCenter([station.latitude, station.longitude]);
+    }
   }, []);
 
   // Handle real-time user location fetch
@@ -129,6 +139,8 @@ export default function MapPage() {
                     <Input 
                       placeholder="Search location or station..." 
                       className="pl-12 h-12 border-none bg-transparent focus-visible:ring-0 text-md placeholder:text-slate-400"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
                     />
                   </div>
                   <div className="h-8 w-px bg-slate-200 mx-1 hidden sm:block" />
@@ -146,7 +158,12 @@ export default function MapPage() {
                     variant={viewMode === 'map' ? 'default' : 'ghost'} 
                     size="icon" 
                     className={cn("h-12 w-12 rounded-xl transition-all", viewMode === 'map' ? "bg-emerald-500 shadow-lg shadow-emerald-500/20 text-white" : "text-slate-400")}
-                    onClick={() => setViewMode('map')}
+                    onClick={() => {
+                      setViewMode('map');
+                      if (selectedStation) {
+                         setMapCenter([selectedStation.latitude, selectedStation.longitude]);
+                      }
+                    }}
                   >
                     <MapIcon className="h-5 w-5" />
                   </Button>
@@ -181,7 +198,6 @@ export default function MapPage() {
                       <Card key={station.id} className="border-none shadow-sm hover:shadow-md transition-all cursor-pointer rounded-2xl bg-white overflow-hidden group" onClick={() => {
                         handleSelectStation(station);
                         setViewMode('map');
-                        setMapCenter([station.latitude, station.longitude]);
                       }}>
                         <CardContent className="p-4 flex items-center justify-between">
                           <div className="flex items-center gap-4">
@@ -237,7 +253,7 @@ export default function MapPage() {
                       variant="ghost" 
                       size="icon" 
                       className="absolute top-4 right-4 h-10 w-10 bg-black/20 backdrop-blur-md text-white hover:bg-black/40 rounded-full"
-                      onClick={() => handleSelectStation(null)}
+                      onClick={() => setSelectedStation(null)}
                     >
                       <X className="h-5 w-5" />
                     </Button>
