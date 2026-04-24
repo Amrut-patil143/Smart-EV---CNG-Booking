@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useEffect, useRef, memo } from 'react'
@@ -9,16 +8,18 @@ interface MapInstanceProps {
   stations: any[]
   onSelectStation: (station: any) => void
   center?: [number, number]
+  userLocation?: [number, number] | null
 }
 
 /**
  * MapInstance handles the Leaflet map lifecycle using vanilla Leaflet.
  * This pattern is more stable in Next.js/React 18 than MapContainer.
  */
-function MapInstance({ stations, onSelectStation, center }: MapInstanceProps) {
+function MapInstance({ stations, onSelectStation, center, userLocation }: MapInstanceProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const markersRef = useRef<L.Marker[]>([])
+  const userMarkerRef = useRef<L.Marker | null>(null)
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return
@@ -61,6 +62,34 @@ function MapInstance({ stations, onSelectStation, center }: MapInstanceProps) {
       mapInstanceRef.current.setView(center, mapInstanceRef.current.getZoom())
     }
   }, [center])
+
+  // Handle user location marker
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
+
+    if (userLocation) {
+      if (userMarkerRef.current) {
+        userMarkerRef.current.setLatLng(userLocation)
+      } else {
+        const userIcon = L.divIcon({
+          className: 'user-location-marker',
+          html: `
+            <div class="relative flex items-center justify-center">
+              <div class="absolute w-6 h-6 bg-blue-500 rounded-full opacity-30 animate-ping"></div>
+              <div class="w-4 h-4 bg-blue-600 rounded-full border-2 border-white shadow-lg"></div>
+            </div>
+          `,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        })
+        userMarkerRef.current = L.marker(userLocation, { icon: userIcon, zIndexOffset: 1000 }).addTo(map)
+      }
+    } else if (userMarkerRef.current) {
+      userMarkerRef.current.remove()
+      userMarkerRef.current = null
+    }
+  }, [userLocation])
 
   // Manage markers independently when stations or selection handler changes
   useEffect(() => {
