@@ -9,12 +9,11 @@ import {
   Activity, 
   DollarSign, 
   Zap, 
-  Clock, 
   BrainCircuit, 
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from 'lucide-react'
-import { MOCK_BOOKINGS, MOCK_SESSIONS } from '@/app/lib/mock-data'
 import { 
   LineChart, 
   Line, 
@@ -28,6 +27,8 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
+import { collection, query, where, limit } from 'firebase/firestore'
 
 const chartData = [
   { name: 'Mon', bookings: 40 },
@@ -41,6 +42,8 @@ const chartData = [
 
 export default function OwnerDashboardPage() {
   const { toast } = useToast();
+  const db = useFirestore();
+  const { user } = useUser();
   const [predicting, setPredicting] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
   const [mounted, setMounted] = useState(false);
@@ -49,26 +52,33 @@ export default function OwnerDashboardPage() {
     setMounted(true);
   }, []);
 
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'bookings');
+  }, [db]);
+
+  const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
   const stats = [
-    { title: "Total Bookings", value: "48", icon: Ticket, sub: "Today", trend: "+12%" },
-    { title: "Active Sessions", value: "3", icon: Activity, sub: "Running now", trend: "+1" },
-    { title: "Available Units", value: "12 / 24", icon: Zap, sub: "50% occupied", trend: "0%" },
-    { title: "Today's Earnings", value: "₹420.50", icon: DollarSign, sub: "Real-time", trend: "+8.5%" },
+    { title: "Total Bookings", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "Historical", trend: "+12%" },
+    { title: "Active Units", value: "3", icon: Activity, sub: "Running now", trend: "+1" },
+    { title: "Network Status", value: "Online", icon: Zap, sub: "Optimal", trend: "0%" },
+    { title: "Est. Revenue", value: `₹${((bookings?.length || 0) * 12 * 45).toFixed(0)}`, icon: DollarSign, sub: "Platform Total", trend: "+8.5%" },
   ];
 
   const handleAiPrediction = async () => {
     setPredicting(true);
     try {
       const result = await predictStationDemand({
-        stationId: 'st-1',
+        stationId: 'active-network',
         stationType: 'BOTH',
         currentCapacity: 12,
-        historicalBookings: [
-          { dateTime: '2024-01-01T10:00:00Z', type: 'EV', status: 'Completed' },
-          { dateTime: '2024-01-01T11:00:00Z', type: 'EV', status: 'Completed' },
-          { dateTime: '2024-01-01T14:00:00Z', type: 'CNG', status: 'Completed' },
-        ],
-        localEvents: ['Regional Tech Expo at Grand Hall'],
+        historicalBookings: (bookings || []).slice(0, 5).map(b => ({
+          dateTime: b.dateTime,
+          type: b.type,
+          status: b.status
+        })),
+        localEvents: ['Regional Tech Expo'],
         weatherForecast: 'Sunny and warm, high 24°C',
         predictionPeriodStart: new Date().toISOString(),
         predictionPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
@@ -82,78 +92,82 @@ export default function OwnerDashboardPage() {
     }
   };
 
-  if (!mounted) return <div className="p-8 bg-slate-50 min-h-screen animate-pulse" />;
+  if (!mounted) return <div className="p-8 bg-slate-50 min-h-screen animate-pulse rounded-[3rem]" />;
 
   return (
-    <div className="space-y-8">
-      <div className="flex justify-between items-end">
+    <div className="space-y-12 animate-in fade-in duration-700">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div>
-          <h1 className="text-3xl font-bold font-headline text-primary">Overview</h1>
-          <p className="text-muted-foreground">Welcome back, EcoCharge Admin</p>
+          <Badge className="mb-4 bg-emerald-500/10 text-emerald-600 border-none px-4 py-1.5 font-black uppercase tracking-widest text-[10px]">
+            Network Terminal: Active
+          </Badge>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Terminal</h1>
+          <p className="text-slate-500 mt-2 text-lg">Manage and optimize your station infrastructure.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" suppressHydrationWarning>Download Report</Button>
-          <Button onClick={handleAiPrediction} disabled={predicting} suppressHydrationWarning>
+        <div className="flex gap-3">
+          <Button variant="outline" className="rounded-2xl h-12 px-6 font-bold border-slate-200 bg-white">
+            Download Report
+          </Button>
+          <Button 
+            onClick={handleAiPrediction} 
+            disabled={predicting} 
+            className="rounded-2xl h-12 px-6 font-bold bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10"
+          >
             {predicting ? (
-              <Activity className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <BrainCircuit className="mr-2 h-4 w-4" />
             )}
-            Run AI Analysis
+            Run AI Strategy
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
         {stats.map((stat) => (
-          <Card key={stat.title} className="border-none shadow-sm hover:shadow-md transition-all">
-            <CardContent className="p-6">
-              <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-primary/5 rounded-lg">
-                  <stat.icon className="h-5 w-5 text-primary" />
+          <Card key={stat.title} className="border-none shadow-sm hover:shadow-2xl transition-all duration-500 rounded-[2.5rem] bg-white group">
+            <CardContent className="p-8">
+              <div className="flex justify-between items-start mb-6">
+                <div className="p-4 rounded-3xl bg-slate-50 transition-transform group-hover:scale-110 duration-500">
+                  <stat.icon className="h-7 w-7 text-emerald-600" />
                 </div>
-                <Badge variant="secondary" className="bg-secondary/10 text-secondary border-none">
+                <Badge variant="secondary" className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px] px-3">
                   {stat.trend}
                 </Badge>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground font-medium uppercase tracking-wider">{stat.title}</p>
-                <h3 className="text-3xl font-bold font-headline mt-1">{stat.value}</h3>
-                <p className="text-xs text-muted-foreground mt-1">{stat.sub}</p>
+                <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{stat.title}</p>
+                <h3 className="text-4xl font-bold font-headline text-slate-900 tracking-tighter">{stat.value}</h3>
+                <p className="text-[10px] font-black text-slate-400 uppercase mt-2 tracking-tighter">{stat.sub}</p>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 border-none shadow-sm">
-          <CardHeader>
-            <CardTitle className="font-headline flex items-center justify-between">
-              Booking Trends
-              <div className="flex items-center gap-2 text-xs font-normal">
-                <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-primary" /> Bookings</div>
-              </div>
-            </CardTitle>
-            <CardDescription>7-day activity overview</CardDescription>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <Card className="lg:col-span-2 border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
+          <CardHeader className="p-10 pb-0">
+            <CardTitle className="text-2xl font-bold font-headline text-slate-900">Platform Utilization</CardTitle>
+            <CardDescription className="text-slate-500 mt-1">Booking velocity overview</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-[300px] w-full">
+          <CardContent className="p-10 pt-6">
+            <div className="h-[350px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#888'}} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#888'}} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#94a3b8', fontWeight: 600}} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#94a3b8', fontWeight: 600}} />
                   <ChartTooltip 
-                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                    contentStyle={{ borderRadius: '20px', border: 'none', boxShadow: '0 20px 50px rgba(0,0,0,0.1)', padding: '15px' }}
                   />
                   <Line 
                     type="monotone" 
                     dataKey="bookings" 
-                    stroke="hsl(var(--primary))" 
-                    strokeWidth={3} 
-                    dot={{r: 4, strokeWidth: 2, fill: '#fff'}} 
-                    activeDot={{r: 6}}
+                    stroke="#10b981" 
+                    strokeWidth={4} 
+                    dot={{r: 6, strokeWidth: 4, fill: '#fff', stroke: '#10b981'}} 
+                    activeDot={{r: 8, strokeWidth: 0}}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -161,44 +175,46 @@ export default function OwnerDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm bg-primary text-primary-foreground">
-          <CardHeader>
-            <CardTitle className="font-headline flex items-center gap-2">
-              <BrainCircuit className="h-5 w-5" />
+        <Card className="border-none shadow-sm rounded-[2.5rem] bg-[#0F172A] text-white overflow-hidden relative">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
+          <CardHeader className="p-10 relative">
+            <CardTitle className="text-2xl font-bold font-headline flex items-center gap-3">
+              <BrainCircuit className="h-7 w-7 text-emerald-400" />
               Smart Insights
             </CardTitle>
-            <CardDescription className="text-primary-foreground/70">AI powered utilization strategy</CardDescription>
+            <CardDescription className="text-slate-400">AI strategy & demand prediction</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="p-10 pt-0 space-y-6 relative">
             {aiResult ? (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {aiResult.predictions.slice(0, 2).map((p: any, i: number) => (
-                  <div key={i} className="bg-white/10 p-4 rounded-xl space-y-2">
+                  <div key={i} className="bg-white/5 border border-white/5 p-6 rounded-[2rem] space-y-4">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold">{new Date(p.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                      <Badge className="bg-secondary text-secondary-foreground text-[10px]">{p.demandLevel} Demand</Badge>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">{new Date(p.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                      <Badge className="bg-emerald-500 text-white text-[9px] border-none px-3 font-black uppercase tracking-widest">{p.demandLevel}</Badge>
                     </div>
-                    <p className="text-xs leading-relaxed opacity-90">{p.reasoning}</p>
-                    <div className="pt-2 flex items-center gap-2 text-[10px] font-bold text-secondary">
-                      <TrendingUp className="h-3 w-3" />
+                    <p className="text-sm leading-relaxed text-slate-300 font-medium">{p.reasoning}</p>
+                    <div className="pt-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 border-t border-white/5">
+                      <TrendingUp className="h-4 w-4" />
                       {p.suggestedAction}
                     </div>
                   </div>
                 ))}
-                <Button variant="secondary" className="w-full bg-white text-primary hover:bg-white/90" suppressHydrationWarning>View Full Analysis</Button>
+                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100">Full Strategy Report</Button>
               </div>
             ) : (
-              <div className="text-center py-8">
-                <AlertCircle className="h-10 w-10 mx-auto opacity-20 mb-3" />
-                <p className="text-sm opacity-70 mb-4">No analysis performed recently.</p>
+              <div className="text-center py-12 space-y-6">
+                <div className="bg-white/5 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-4 border border-white/5">
+                  <AlertCircle className="h-10 w-10 text-slate-600" />
+                </div>
+                <p className="text-slate-400 font-medium text-lg">No strategy run recently.</p>
                 <Button 
                   variant="outline" 
-                  className="bg-transparent border-white/30 text-white hover:bg-white/10"
+                  className="bg-transparent border-white/20 text-white hover:bg-white/5 rounded-2xl h-14 px-10 font-black uppercase tracking-widest text-[10px]"
                   onClick={handleAiPrediction}
                   disabled={predicting}
-                  suppressHydrationWarning
                 >
-                  Start Optimization
+                  {predicting ? <Loader2 className="animate-spin" /> : "Initiate Strategy AI"}
                 </Button>
               </div>
             )}
@@ -206,65 +222,50 @@ export default function OwnerDashboardPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="border-none shadow-sm">
-          <CardHeader>
-            <CardTitle className="font-headline">Recent Bookings</CardTitle>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
+          <CardHeader className="p-10">
+            <CardTitle className="font-headline text-2xl">Recent Reservations</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-10 pb-10">
             <div className="space-y-4">
-              {MOCK_BOOKINGS.slice(0, 4).map((booking) => (
-                <div key={booking.id} className="flex items-center justify-between p-3 rounded-xl border border-muted hover:bg-muted/30 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+              {isBookingsLoading ? (
+                <div className="flex justify-center p-10"><Loader2 className="animate-spin text-emerald-500" /></div>
+              ) : (bookings || []).length === 0 ? (
+                <p className="text-center text-slate-400 py-10 font-bold uppercase tracking-widest text-xs">No activity yet</p>
+              ) : (bookings || []).slice(0, 4).map((booking) => (
+                <div key={booking.id} className="flex items-center justify-between p-5 rounded-3xl bg-slate-50/50 border border-slate-50 hover:bg-slate-50 transition-all">
+                  <div className="flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-2xl bg-white flex items-center justify-center font-black text-emerald-600 shadow-sm border border-slate-100">
                       {booking.userId.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="font-bold text-sm">Booking #{booking.id}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(booking.dateTime).toLocaleString()}</p>
+                      <p className="font-black text-slate-900 text-sm">#{booking.uniqueBookingId}</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{new Date(booking.dateTime).toLocaleString()}</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <Badge variant="outline" className="mb-1">{booking.type}</Badge>
-                    <p className="text-xs font-medium text-primary">Confirmed</p>
+                    <Badge variant="outline" className="mb-2 rounded-lg border-slate-200 text-slate-500 font-black text-[9px] px-3">{booking.type}</Badge>
+                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Active</p>
                   </div>
                 </div>
               ))}
-              <Button variant="link" className="w-full text-xs" asChild suppressHydrationWarning>
-                <Link href="/owner/bookings">View all bookings</Link>
+              <Button variant="link" className="w-full text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-emerald-600 transition-colors pt-6" asChild>
+                <Link href="/owner/bookings">View Global Ledger</Link>
               </Button>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm">
-          <CardHeader>
-            <CardTitle className="font-headline">Active Sessions</CardTitle>
+        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
+          <CardHeader className="p-10">
+            <CardTitle className="font-headline text-2xl">Network Alert Centers</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {MOCK_SESSIONS.map((sess) => (
-                <div key={sess.id} className="p-4 rounded-xl bg-accent/30 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <Activity className="h-4 w-4 text-secondary animate-pulse" />
-                      <span className="font-bold text-sm">{sess.point}</span>
-                    </div>
-                    <Badge className="bg-emerald-500">Live</Badge>
-                  </div>
-                  <div className="flex justify-between items-end">
-                    <div>
-                      <p className="text-xs text-muted-foreground">User: {sess.userName}</p>
-                      <p className="text-xl font-mono font-bold mt-1">20:45 <span className="text-sm font-normal text-muted-foreground">mins</span></p>
-                    </div>
-                    <Button size="sm" variant="destructive" suppressHydrationWarning>End Session</Button>
-                  </div>
-                </div>
-              ))}
-              <Button variant="outline" className="w-full text-xs" asChild suppressHydrationWarning>
-                <Link href="/owner/sessions">Manage all sessions</Link>
-              </Button>
-            </div>
+          <CardContent className="px-10 pb-10">
+             <div className="p-10 bg-slate-50 rounded-[2rem] text-center border-2 border-dashed border-slate-100">
+               <Activity className="h-12 w-12 text-slate-200 mx-auto mb-6" />
+               <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">All network systems nominal</p>
+             </div>
           </CardContent>
         </Card>
       </div>

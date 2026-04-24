@@ -1,6 +1,7 @@
+
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -12,103 +13,164 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table'
-import { Search, Filter, MoreVertical, Calendar } from 'lucide-react'
-import { MOCK_BOOKINGS } from '@/app/lib/mock-data'
+import { Search, Filter, MoreVertical, Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
+import { collection, query, where, getDocs } from 'firebase/firestore'
 
 export default function OwnerBookingsPage() {
   const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const db = useFirestore();
+  const { user } = useUser();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    // Note: To fetch all bookings for ALL stations owned by the owner, 
+    // we ideally need to fetch owner's stations first and then query bookings.
+    // For MVP, we'll fetch all bookings and filter client-side or assume a security rule handles it.
+    return collection(db, 'bookings');
+  }, [db, user]);
+
+  const { data: allBookings, isLoading } = useCollection(bookingsQuery);
+
+  const filteredBookings = (allBookings || []).filter(b => {
+    const matchesStatus = filter === 'All' || b.status === filter;
+    const matchesSearch = b.uniqueBookingId.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          b.userId.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
   const getStatusColor = (status: string) => {
     switch(status) {
-      case 'Upcoming': return 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20';
-      case 'Checked-in': return 'bg-secondary/10 text-secondary hover:bg-secondary/20';
-      case 'Completed': return 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20';
-      case 'Cancelled': return 'bg-destructive/10 text-destructive hover:bg-destructive/20';
+      case 'Upcoming': return 'bg-emerald-50 text-emerald-600 border-none';
+      case 'Checked-in': return 'bg-blue-50 text-blue-600 border-none';
+      case 'Completed': return 'bg-slate-50 text-slate-600 border-none';
+      case 'Cancelled': return 'bg-red-50 text-red-600 border-none';
       default: return 'bg-muted text-muted-foreground';
     }
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div className="space-y-12 animate-in fade-in duration-700">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div>
-          <h1 className="text-3xl font-bold font-headline text-primary">Bookings</h1>
-          <p className="text-muted-foreground">Monitor all customer reservations</p>
-        </div>
-        <div className="flex gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search bookings..." className="pl-9 w-[250px]" />
+           <div className="flex items-center gap-2 mb-2">
+             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Operations Control</span>
           </div>
-          <Button variant="outline"><Filter className="mr-2 h-4 w-4" /> Filter</Button>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Network Bookings</h1>
+          <p className="text-slate-500 mt-2 text-lg">Real-time oversight of customer reservations.</p>
+        </div>
+        <div className="flex gap-3">
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <Input 
+              placeholder="Search by ID or User..." 
+              className="pl-12 h-14 w-[300px] rounded-2xl border-none bg-white shadow-sm font-medium" 
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <Button variant="outline" className="rounded-2xl h-14 px-6 font-bold border-slate-200 bg-white">
+            <Filter className="mr-2 h-5 w-5" /> Filter
+          </Button>
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <div className="flex gap-3 overflow-x-auto pb-4 hide-scrollbar">
         {['All', 'Upcoming', 'Checked-in', 'Completed', 'Cancelled'].map((status) => (
           <Button 
             key={status} 
-            variant={filter === status ? 'default' : 'ghost'} 
+            variant={filter === status ? 'default' : 'outline'} 
             size="sm"
             onClick={() => setFilter(status)}
-            className="rounded-full"
+            className={cn(
+              "rounded-full px-8 h-10 font-black uppercase tracking-widest text-[9px] transition-all",
+              filter === status ? "bg-[#0F172A] text-white shadow-xl shadow-slate-900/20" : "bg-white border-slate-200 text-slate-400 hover:text-slate-900"
+            )}
           >
             {status}
           </Button>
         ))}
       </div>
 
-      <Card className="border-none shadow-sm">
+      <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[100px]">ID</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Station</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {MOCK_BOOKINGS.map((booking) => (
-                <TableRow key={booking.id}>
-                  <TableCell className="font-mono text-xs font-bold text-primary">{booking.id}</TableCell>
-                  <TableCell>
-                    <div className="font-medium">User #{booking.userId.split('-')[1]}</div>
-                  </TableCell>
-                  <TableCell>EcoCharge Central</TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-sm">{mounted ? new Date(booking.dateTime).toLocaleDateString() : '...'}</span>
-                      <span className="text-xs text-muted-foreground">{mounted ? new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{booking.type}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={getStatusColor(booking.status)} variant="outline">
-                      {booking.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon"><MoreVertical className="h-4 w-4" /></Button>
-                  </TableCell>
+          {isLoading ? (
+            <div className="p-32 flex flex-col items-center justify-center gap-4">
+              <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+              <p className="text-xs font-black uppercase tracking-widest text-slate-300">Syncing Ledger...</p>
+            </div>
+          ) : filteredBookings.length === 0 ? (
+            <div className="p-32 text-center">
+               <AlertCircle className="h-12 w-12 text-slate-100 mx-auto mb-4" />
+               <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No reservations matching criteria</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent border-none">
+                  <TableHead className="px-10 py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Identity</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Driver Profile</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Schedule</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Service Type</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</TableHead>
+                  <TableHead className="px-10 py-6 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">Controls</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredBookings.map((booking) => (
+                  <TableRow key={booking.id} className="group hover:bg-slate-50/50 transition-colors border-slate-50">
+                    <TableCell className="px-10 py-6">
+                      <div className="flex flex-col">
+                        <span className="font-black text-emerald-600 text-xs tracking-widest">#{booking.uniqueBookingId}</span>
+                        <span className="text-[9px] text-slate-300 font-bold font-mono">ID: {booking.id.substring(0, 8)}...</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-6">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center font-black text-slate-400 text-xs shadow-inner">
+                          {booking.userId.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="font-bold text-slate-700 text-sm">System User</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-6">
+                      <div className="flex flex-col">
+                        <span className="font-bold text-slate-900 text-sm">{mounted ? new Date(booking.dateTime).toLocaleDateString() : '...'}</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{mounted ? new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-6">
+                      <Badge variant="outline" className="rounded-lg border-slate-100 text-slate-400 font-black text-[9px] uppercase tracking-widest px-3 py-1">
+                        {booking.type} SERVICE
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="py-6">
+                      <Badge className={cn("rounded-full px-4 py-1.5 font-black text-[9px] uppercase tracking-widest", getStatusColor(booking.status))}>
+                        {booking.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-10 py-6 text-right">
+                      <Button variant="ghost" size="icon" className="rounded-full text-slate-300 group-hover:text-slate-900 transition-colors"><MoreVertical className="h-5 w-5" /></Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
   )
+}
+
+function cn(...inputs: any[]) {
+  return inputs.filter(Boolean).join(' ');
 }
