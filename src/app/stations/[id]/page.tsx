@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useParams, useRouter } from 'next/navigation'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
-import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2 } from 'lucide-react'
+import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
@@ -37,17 +38,16 @@ export default function StationDetailsPage() {
 
   useEffect(() => {
     setMounted(true);
-    setDate(new Date());
   }, []);
 
-  if (isLoading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>;
-  if (!station) return <div className="min-h-screen flex items-center justify-center">Station not found</div>;
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>;
+  if (!station) return <div className="min-h-screen flex items-center justify-center bg-slate-50 font-bold text-slate-400">Station not found</div>;
 
   const handleBooking = async () => {
     if (!slot || !date || !db || !user) {
       toast({
         title: "Selection Required",
-        description: "Please select a date and a time slot.",
+        description: "Please select both a date and a time slot to continue.",
         variant: "destructive"
       });
       return;
@@ -94,93 +94,86 @@ export default function StationDetailsPage() {
       });
   };
 
-  const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"];
+  const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];
 
   const isDateDisabled = (day: Date) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const sevenDaysFromNow = new Date(today);
-    sevenDaysFromNow.setDate(today.getDate() + 14);
-    return day < today || day > sevenDaysFromNow;
+    const maxDays = new Date(today);
+    maxDays.setDate(today.getDate() + 14);
+    return day < today || day > maxDays;
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Navbar />
-      <main className="flex-1 container px-4 py-8 mx-auto max-w-5xl">
-        <Link href="/stations" className="inline-flex items-center text-sm font-bold text-slate-500 hover:text-emerald-600 mb-6 transition-colors">
+      <main className="flex-1 container px-4 py-8 mx-auto max-w-6xl">
+        <Link href="/stations" className="inline-flex items-center text-sm font-bold text-slate-400 hover:text-emerald-600 mb-8 transition-colors">
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Explore Other Hubs
+          Back to Station List
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            <div className="relative h-96 rounded-[2.5rem] overflow-hidden shadow-2xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-7 space-y-8">
+            <div className="relative h-[450px] rounded-[3rem] overflow-hidden shadow-2xl group">
               <img 
                 src={station.imageUrl || `https://picsum.photos/seed/${station.id}/1200/800`} 
                 alt={station.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-10 text-white">
-                <div className="flex gap-3 mb-4">
-                  <Badge className="bg-emerald-500 text-white border-none font-black px-4 py-1.5 uppercase tracking-widest text-[10px]">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+              <div className="absolute bottom-0 left-0 right-0 p-12 text-white">
+                <div className="flex gap-3 mb-6">
+                  <Badge className="bg-emerald-500 text-white border-none font-black px-5 py-2 uppercase tracking-widest text-[10px] shadow-lg">
                     {station.type} UNIT
                   </Badge>
-                  <Badge variant="outline" className="text-white border-white/40 font-bold px-4 py-1.5 uppercase tracking-widest text-[10px]">
+                  <Badge variant="outline" className="text-white border-white/40 font-black px-5 py-2 uppercase tracking-widest text-[10px] backdrop-blur-md">
                     {station.status}
                   </Badge>
                 </div>
-                <h1 className="text-4xl font-bold font-headline mb-2 tracking-tight">{station.name}</h1>
-                <p className="flex items-center text-white/70 font-medium">
+                <h1 className="text-5xl font-bold font-headline mb-3 tracking-tighter leading-none">{station.name}</h1>
+                <p className="flex items-center text-white/80 font-medium text-lg">
                   <MapPin className="mr-2 h-5 w-5 text-emerald-400" /> 
                   {station.address}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-              <Card className="border-none shadow-sm bg-white rounded-[1.5rem]">
-                <CardContent className="p-6 flex flex-col items-center text-center">
-                  <div className="bg-emerald-50 p-3 rounded-2xl mb-4">
-                    {station.type.includes('EV') ? <Zap className="h-6 w-6 text-emerald-600" /> : <Fuel className="h-6 w-6 text-orange-600" />}
-                  </div>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">Total Capacity</p>
-                  <p className="text-2xl font-bold text-slate-900">{station.totalPoints} Units</p>
-                </CardContent>
-              </Card>
-              <Card className="border-none shadow-sm bg-white rounded-[1.5rem]">
-                <CardContent className="p-6 flex flex-col items-center text-center">
-                  <div className="bg-emerald-50 p-3 rounded-2xl mb-4">
-                    <Clock className="h-6 w-6 text-emerald-600" />
-                  </div>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">Network Price</p>
-                  <p className="text-2xl font-bold text-slate-900">₹{station.pricePerUnit}<span className="text-sm font-normal text-slate-400">/unit</span></p>
-                </CardContent>
-              </Card>
-              <Card className="border-none shadow-sm bg-white rounded-[1.5rem]">
-                <CardContent className="p-6 flex flex-col items-center text-center">
-                  <div className="bg-emerald-50 p-3 rounded-2xl mb-4">
-                    <ShieldCheck className="h-6 w-6 text-emerald-600" />
-                  </div>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">Status</p>
-                  <p className="text-2xl font-bold text-slate-900">Verified</p>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                { label: 'Total Capacity', value: `${station.totalPoints} Units`, icon: station.type.includes('EV') ? Zap : Fuel, color: 'emerald' },
+                { label: 'Network Price', value: `₹${station.pricePerUnit}`, sub: '/unit', icon: Clock, color: 'emerald' },
+                { label: 'Platform Status', value: 'Verified', icon: ShieldCheck, color: 'emerald' }
+              ].map((item, i) => (
+                <Card key={i} className="border-none shadow-sm bg-white rounded-[2rem] hover:shadow-md transition-shadow">
+                  <CardContent className="p-8 flex flex-col items-center text-center">
+                    <div className="bg-slate-50 p-4 rounded-[1.5rem] mb-4 text-emerald-600">
+                      <item.icon className="h-7 w-7" />
+                    </div>
+                    <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2">{item.label}</p>
+                    <p className="text-2xl font-black text-slate-900 font-headline">
+                      {item.value}
+                      {item.sub && <span className="text-xs font-normal text-slate-400 ml-1">{item.sub}</span>}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
 
-            <Card className="border-none shadow-sm rounded-[2rem] bg-white">
-              <CardHeader className="p-10 pb-4">
-                <CardTitle className="font-headline text-2xl">Station Overview</CardTitle>
-                <CardDescription className="text-slate-500 font-medium text-lg">Experience premium fueling services at {station.name}.</CardDescription>
+            <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
+              <CardHeader className="p-12 pb-6">
+                <CardTitle className="font-headline text-3xl font-black text-slate-900 tracking-tight">Station Intelligence</CardTitle>
+                <CardDescription className="text-slate-500 font-medium text-lg mt-2">
+                  Premium {station.type === 'BOTH' ? 'hybrid fueling' : station.type} experience at {station.name}.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="p-10 pt-0 space-y-6">
+              <CardContent className="p-12 pt-0 space-y-8">
                 <p className="text-slate-600 leading-relaxed text-lg">
-                  Conveniently located at {station.address}, this hub offers top-of-the-line {station.type === 'BOTH' ? 'charging and CNG pumps' : station.type === 'EV' ? 'EV chargers' : 'CNG pumps'}. Open 24/7 with round-the-clock security, clean amenities, and high-speed delivery.
+                  This state-of-the-art facility provides reliable {station.type === 'BOTH' ? 'charging and CNG services' : station.type === 'EV' ? 'EV fast-charging' : 'high-pressure CNG'}. Our systems are monitored 24/7 for optimal energy delivery and safety compliance.
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  {['CCTV Monitored', 'Cafeteria Nearby', 'Restrooms', 'Fast Charging', '24/7 Access'].map(tag => (
-                    <Badge key={tag} variant="secondary" className="bg-slate-50 text-slate-600 border-none font-bold px-4 py-2 rounded-xl">
+                  {['Verified Equipment', '24/7 Security', 'Clean Amenities', 'High Speed', 'Easy Access', 'Maintenance History'].map(tag => (
+                    <Badge key={tag} variant="secondary" className="bg-slate-50 text-slate-500 border border-slate-100 font-bold px-5 py-2.5 rounded-2xl text-[11px] uppercase tracking-wider">
                       {tag}
                     </Badge>
                   ))}
@@ -189,29 +182,43 @@ export default function StationDetailsPage() {
             </Card>
           </div>
 
-          <div className="lg:col-span-1">
-            <Card className="sticky top-28 shadow-2xl border-none rounded-[2.5rem] bg-white overflow-hidden">
-              <CardHeader className="p-8 pb-4 bg-slate-50/50">
-                <CardTitle className="font-headline text-2xl">Reserve a Slot</CardTitle>
-                <CardDescription className="font-medium">Select your preferred window</CardDescription>
+          <div className="lg:col-span-5">
+            <Card className="sticky top-28 shadow-2xl border-none rounded-[3rem] bg-white overflow-hidden">
+              <CardHeader className="p-10 pb-6 bg-slate-50/50">
+                <CardTitle className="font-headline text-2xl font-black text-slate-900">Reserve Unit</CardTitle>
+                <CardDescription className="font-medium text-slate-500">Configure your energy window below</CardDescription>
               </CardHeader>
-              <CardContent className="p-8 space-y-8">
-                <div>
-                  <label className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 block">1. Select Date</label>
-                  <div className="border border-slate-100 rounded-3xl p-2 bg-slate-50/30">
+              <CardContent className="p-10 space-y-10">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 1: Calendar Date</label>
+                    {date && (
+                      <Badge className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px]">
+                        {date.toLocaleDateString()}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="border border-slate-100 rounded-[2rem] p-4 bg-slate-50/30 flex justify-center">
                     <Calendar
                       mode="single"
                       selected={date}
                       onSelect={setDate}
-                      className="rounded-md"
+                      className="rounded-xl"
                       disabled={isDateDisabled}
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 block">2. Available Windows</label>
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 2: Available Slots</label>
+                    {slot && (
+                      <Badge className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px]">
+                        {slot}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {slots.map((s) => (
                       <Button
                         key={s}
@@ -219,8 +226,10 @@ export default function StationDetailsPage() {
                         size="sm"
                         onClick={() => setSlot(s)}
                         className={cn(
-                          "h-12 rounded-xl font-bold transition-all",
-                          slot === s ? "bg-emerald-600 shadow-lg shadow-emerald-600/20 text-white" : "border-slate-100 text-slate-600 hover:bg-slate-50"
+                          "h-12 rounded-2xl font-bold transition-all border-slate-100 text-[11px]",
+                          slot === s 
+                            ? "bg-emerald-600 shadow-xl shadow-emerald-600/20 text-white border-transparent" 
+                            : "text-slate-600 hover:bg-slate-50 hover:border-slate-200"
                         )}
                       >
                         {s}
@@ -229,27 +238,42 @@ export default function StationDetailsPage() {
                   </div>
                 </div>
 
-                <div className="pt-8 border-t border-slate-50">
-                  <div className="flex justify-between items-end mb-6">
+                <div className="pt-10 border-t border-slate-100">
+                  <div className="flex justify-between items-end mb-8">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Estimated Total</p>
-                      <span className="text-3xl font-black font-headline text-slate-900">₹{(station.pricePerUnit * 12).toFixed(2)}</span>
+                      <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Platform Estimate</p>
+                      <span className="text-4xl font-black font-headline text-slate-900 tracking-tighter">₹{(station.pricePerUnit * 12).toFixed(2)}</span>
                     </div>
-                    <Badge className="bg-emerald-50 text-emerald-600 border-none font-black px-3 py-1 text-[10px]">BEST PRICE</Badge>
+                    <div className="flex flex-col items-end">
+                      <Badge className="bg-emerald-500 text-white border-none font-black px-4 py-1.5 text-[9px] uppercase tracking-widest shadow-lg shadow-emerald-500/10">Network Guaranteed</Badge>
+                    </div>
                   </div>
+
+                  {!date || !slot ? (
+                    <div className="mb-6 p-4 bg-amber-50 rounded-2xl flex items-center gap-3 border border-amber-100/50">
+                      <AlertCircle className="h-5 w-5 text-amber-500" />
+                      <p className="text-[11px] font-bold text-amber-600 uppercase tracking-tight">Complete steps 1 & 2 to unlock reservation</p>
+                    </div>
+                  ) : null}
+
                   <Button 
-                    className="w-full h-16 text-lg font-black rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10" 
+                    className={cn(
+                      "w-full h-18 text-xl font-black rounded-[1.5rem] transition-all duration-500 uppercase tracking-[0.15em]",
+                      !date || !slot 
+                        ? "bg-slate-100 text-slate-300 cursor-not-allowed" 
+                        : "bg-[#0F172A] hover:bg-emerald-600 text-white shadow-2xl shadow-slate-900/20"
+                    )}
                     onClick={handleBooking}
-                    disabled={bookingLoading}
+                    disabled={bookingLoading || !date || !slot}
                   >
                     {bookingLoading ? (
-                      <Loader2 className="h-6 w-6 animate-spin" />
+                      <Loader2 className="h-7 w-7 animate-spin" />
                     ) : (
                       "Confirm Reservation"
                     )}
                   </Button>
-                  <p className="text-[10px] text-center text-slate-400 mt-4 font-bold uppercase tracking-tighter">
-                    Standard no-show and cancellation policies apply.
+                  <p className="text-[10px] text-center text-slate-400 mt-6 font-bold uppercase tracking-widest opacity-60">
+                    By confirming, you agree to our network usage and cancellation policy.
                   </p>
                 </div>
               </CardContent>
