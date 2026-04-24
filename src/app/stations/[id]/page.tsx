@@ -70,6 +70,7 @@ export default function StationDetailsPage() {
     const bookingData = {
       id: bookingId,
       userId: user.uid,
+      ownerId: station.ownerId, // Tagging with ownerId for filtered queries
       stationId: station.id,
       slotId: slot.replace(/\s/g, '-').toLowerCase(),
       vehicleId: selectedVehicleId,
@@ -181,7 +182,7 @@ export default function StationDetailsPage() {
                 <p className="text-slate-600 leading-relaxed text-lg">
                   This state-of-the-art facility provides reliable {station.type === 'BOTH' ? 'charging and CNG services' : station.type === 'EV' ? 'EV fast-charging' : 'high-pressure CNG'}. Our systems are monitored 24/7 for optimal energy delivery and safety compliance.
                 </p>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex wrap gap-3">
                   {['Verified Equipment', '24/7 Security', 'Clean Amenities', 'High Speed', 'Easy Access', 'Maintenance History'].map(tag => (
                     <Badge key={tag} variant="secondary" className="bg-slate-50 text-slate-500 border border-slate-100 font-bold px-5 py-2.5 rounded-2xl text-[11px] uppercase tracking-wider">
                       {tag}

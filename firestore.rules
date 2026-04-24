@@ -30,7 +30,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdminRole();
-      allow list: if isSignedIn();
+      allow list: if isAdminRole(); // Restrict listing all users to admins for privacy
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) && request.resource.data.id == userId;
       allow delete: if isAdminRole();
@@ -89,12 +89,14 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         isAdminRole() || 
         resource.data.userId == request.auth.uid || 
-        isStationOwnerRole()
+        resource.data.ownerId == request.auth.uid
       );
-      // Allow any signed-in user to create their own booking record
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow users to update their own bookings (e.g. for cancellation) and admins for overrides
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminRole());
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        resource.data.ownerId == request.auth.uid || 
+        isAdminRole()
+      );
       allow delete: if isAdminRole();
     }
   }

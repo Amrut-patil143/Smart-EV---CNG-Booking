@@ -21,11 +21,14 @@ export default function OwnerSessionsPage() {
   }, []);
 
   const activeSessionsQuery = useMemoFirebase(() => {
-    if (!db) return null;
-    // For MVP, we'll fetch all 'Checked-in' sessions. 
-    // In production, we'd filter by the owner's station IDs.
-    return query(collection(db, 'bookings'), where('status', '==', 'Checked-in'));
-  }, [db]);
+    if (!db || !user) return null;
+    // Filtering by ownerId and status to correctly manage active deliveries
+    return query(
+      collection(db, 'bookings'), 
+      where('ownerId', '==', user.uid),
+      where('status', '==', 'Checked-in')
+    );
+  }, [db, user]);
 
   const { data: sessions, isLoading } = useCollection(activeSessionsQuery);
 

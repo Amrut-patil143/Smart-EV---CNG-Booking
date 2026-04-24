@@ -228,6 +228,10 @@
           "type": "string",
           "description": "User who booked."
         },
+        "ownerId": {
+          "type": "string",
+          "description": "Reference to the owner of the station."
+        },
         "stationId": {
           "type": "string",
           "description": "Station booked."
@@ -280,6 +284,7 @@
       "required": [
         "id",
         "userId",
+        "ownerId",
         "stationId",
         "slotId",
         "uniqueBookingId",

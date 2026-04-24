@@ -28,7 +28,7 @@ import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, limit } from 'firebase/firestore'
+import { collection, query, where } from 'firebase/firestore'
 
 const chartData = [
   { name: 'Mon', bookings: 40 },
@@ -53,17 +53,18 @@ export default function OwnerDashboardPage() {
   }, []);
 
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db) return null;
-    return collection(db, 'bookings');
-  }, [db]);
+    if (!db || !user) return null;
+    // Filtering by ownerId to respect security rules and efficiency
+    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
+  }, [db, user]);
 
   const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
   const stats = [
-    { title: "Total Bookings", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "Historical", trend: "+12%" },
+    { title: "Total Bookings", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "My Network", trend: "+12%" },
     { title: "Active Units", value: "3", icon: Activity, sub: "Running now", trend: "+1" },
     { title: "Network Status", value: "Online", icon: Zap, sub: "Optimal", trend: "0%" },
-    { title: "Est. Revenue", value: `₹${((bookings?.length || 0) * 12 * 45).toFixed(0)}`, icon: DollarSign, sub: "Platform Total", trend: "+8.5%" },
+    { title: "Est. Revenue", value: `₹${((bookings?.length || 0) * 12 * 45).toFixed(0)}`, icon: DollarSign, sub: "My Stations", trend: "+8.5%" },
   ];
 
   const handleAiPrediction = async () => {
@@ -246,12 +247,12 @@ export default function OwnerDashboardPage() {
                   </div>
                   <div className="text-right">
                     <Badge variant="outline" className="mb-2 rounded-lg border-slate-200 text-slate-500 font-black text-[9px] px-3">{booking.type}</Badge>
-                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Active</p>
+                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">{booking.status}</p>
                   </div>
                 </div>
               ))}
               <Button variant="link" className="w-full text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-emerald-600 transition-colors pt-6" asChild>
-                <Link href="/owner/bookings">View Global Ledger</Link>
+                <Link href="/owner/bookings">View My Ledger</Link>
               </Button>
             </div>
           </CardContent>

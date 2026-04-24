@@ -16,7 +16,8 @@ import {
 import { Search, Filter, MoreVertical, Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, getDocs } from 'firebase/firestore'
+import { collection, query, where } from 'firebase/firestore'
+import { cn } from '@/lib/utils'
 
 export default function OwnerBookingsPage() {
   const [mounted, setMounted] = useState(false);
@@ -31,10 +32,8 @@ export default function OwnerBookingsPage() {
 
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Note: To fetch all bookings for ALL stations owned by the owner, 
-    // we ideally need to fetch owner's stations first and then query bookings.
-    // For MVP, we'll fetch all bookings and filter client-side or assume a security rule handles it.
-    return collection(db, 'bookings');
+    // Filtering by ownerId ensures the owner only sees bookings for their stations
+    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
   }, [db, user]);
 
   const { data: allBookings, isLoading } = useCollection(bookingsQuery);
@@ -169,8 +168,4 @@ export default function OwnerBookingsPage() {
       </Card>
     </div>
   )
-}
-
-function cn(...inputs: any[]) {
-  return inputs.filter(Boolean).join(' ');
 }
