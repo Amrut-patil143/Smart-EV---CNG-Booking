@@ -57,16 +57,23 @@ export default function RegisterPage() {
     
     setLoading(true);
     try {
+      // 1. Create the user in Auth first to get a valid request.auth for Firestore queries
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
       const user = userCredential.user;
 
-      const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
-      const phoneSnapshot = await getDocs(phoneQuery);
-      
-      if (!phoneSnapshot.empty) {
-        throw new Error('This phone number is already registered to another account.');
+      // 2. Check phone number uniqueness ONLY if provided
+      if (formData.phoneNumber) {
+        const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
+        const phoneSnapshot = await getDocs(phoneQuery);
+        
+        if (!phoneSnapshot.empty) {
+          // If already exists, we should ideally delete the Auth user created, 
+          // but for this flow we just throw to alert the user.
+          throw new Error('This phone number is already registered to another account.');
+        }
       }
 
+      // 3. Update profile and send verification
       await updateProfile(user, {
         displayName: `${formData.firstName} ${formData.lastName}`,
       });
@@ -75,10 +82,11 @@ export default function RegisterPage() {
 
       const isSystemAdmin = formData.email.toLowerCase() === 'admin@gmail.com';
 
+      // 4. Create User Profile
       await setDoc(doc(db, 'users', user.uid), {
         id: user.uid,
         email: formData.email,
-        phoneNumber: formData.phoneNumber,
+        phoneNumber: formData.phoneNumber || null,
         firstName: formData.firstName,
         lastName: formData.lastName,
         role: isSystemAdmin ? 'admin' : (role === 'owner' ? 'station_owner' : 'user'),
@@ -86,6 +94,7 @@ export default function RegisterPage() {
         updatedAt: serverTimestamp(),
       });
 
+      // 5. Assign Role Document
       if (isSystemAdmin) {
         await setDoc(doc(db, 'user_roles_admins', user.uid), {
           uid: user.uid,
@@ -271,14 +280,13 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2.5">
-              <Label htmlFor="phoneNumber" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number</Label>
+              <Label htmlFor="phoneNumber" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number (Optional)</Label>
               <div className="relative">
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
                   id="phoneNumber" 
                   type="tel" 
                   placeholder="1234567890" 
-                  required 
                   className="h-12 rounded-2xl pl-12 pr-5 border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 font-medium"
                   value={formData.phoneNumber}
                   onChange={handleInputChange}

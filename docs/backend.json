@@ -47,7 +47,6 @@
       "required": [
         "id",
         "email",
-        "phoneNumber",
         "firstName",
         "lastName",
         "role",
