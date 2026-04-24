@@ -16,12 +16,12 @@ import {
 import { Search, Filter, MoreVertical, ShieldCheck, Mail, UserPlus, Users2 } from 'lucide-react'
 import { useState } from 'react'
 
-// Filtered to only show manageable platform users (Drivers and Owners)
+// Filtered to only show manageable platform users (Regular Users and Owners)
 const MOCK_PLATFORM_USERS = [
-  { id: 'usr-1', name: 'John Doe', email: 'john@example.com', role: 'Driver', status: 'Active', joined: '2024-01-15' },
+  { id: 'usr-1', name: 'John Doe', email: 'john@example.com', role: 'User', status: 'Active', joined: '2024-01-15' },
   { id: 'usr-2', name: 'Sarah Smith', email: 'sarah@station.com', role: 'Station Owner', status: 'Active', joined: '2024-02-10' },
-  { id: 'usr-3', name: 'Mike Johnson', email: 'mike@test.com', role: 'Driver', status: 'Pending', joined: '2024-03-01' },
-  { id: 'usr-5', name: 'Chris Evans', email: 'chris@driver.com', role: 'Driver', status: 'Suspended', joined: '2024-01-05' },
+  { id: 'usr-3', name: 'Mike Johnson', email: 'mike@test.com', role: 'User', status: 'Pending', joined: '2024-03-01' },
+  { id: 'usr-5', name: 'Chris Evans', email: 'chris@driver.com', role: 'User', status: 'Suspended', joined: '2024-01-05' },
   { id: 'usr-6', name: 'Elena Rodriguez', email: 'elena@ev.io', role: 'Station Owner', status: 'Active', joined: '2024-03-15' },
 ];
 
@@ -37,7 +37,7 @@ export default function AdminUsersPage() {
              <span className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">Network Directory</span>
           </div>
           <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">External Users</h1>
-          <p className="text-slate-500 mt-2 text-lg">Manage platform drivers and station owners.</p>
+          <p className="text-slate-500 mt-2 text-lg">Manage platform users and station owners.</p>
         </div>
         <Button className="rounded-2xl h-12 px-8 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
           <UserPlus className="mr-2 h-5 w-5" /> Provision Account
