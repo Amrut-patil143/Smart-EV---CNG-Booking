@@ -70,7 +70,7 @@ export default function StationDetailsPage() {
     const bookingData = {
       id: bookingId,
       userId: user.uid,
-      ownerId: station.ownerId, // Tagging with ownerId for filtered queries
+      ownerId: station.ownerId,
       stationId: station.id,
       slotId: slot.replace(/\s/g, '-').toLowerCase(),
       vehicleId: selectedVehicleId,
@@ -283,16 +283,6 @@ export default function StationDetailsPage() {
                 </div>
 
                 <div className="pt-10 border-t border-slate-100">
-                  <div className="flex justify-between items-end mb-8">
-                    <div>
-                      <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Platform Estimate</p>
-                      <span className="text-4xl font-black font-headline text-slate-900 tracking-tighter">₹{(station.pricePerUnit * 12).toFixed(2)}</span>
-                    </div>
-                    <div className="flex flex-col items-end">
-                      <Badge className="bg-emerald-500 text-white border-none font-black px-4 py-1.5 text-[9px] uppercase tracking-widest shadow-lg shadow-emerald-500/10">Network Guaranteed</Badge>
-                    </div>
-                  </div>
-
                   {!date || !slot || !selectedVehicleId ? (
                     <div className="mb-6 p-4 bg-amber-50 rounded-2xl flex items-center gap-3 border border-amber-100/50">
                       <AlertCircle className="h-5 w-5 text-amber-500" />
