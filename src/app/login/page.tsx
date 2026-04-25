@@ -30,21 +30,53 @@ export default function LoginPage() {
     setMounted(true);
   }, []);
 
+  // GLOBAL SELF-HEALING: If user is authenticated via Auth but profile is missing in Firestore
   useEffect(() => {
-    if (mounted && !isUserLoading && user) {
-      const checkRoleAndRedirect = async () => {
-        if (!db || !user) return;
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
+    if (mounted && !isUserLoading && user && db) {
+      const syncProfileAndRedirect = async () => {
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+        
         if (userDoc.exists()) {
           const role = userDoc.data().role;
           if (role === 'admin') router.push('/admin/dashboard');
           else if (role === 'station_owner') router.push('/owner/dashboard');
           else router.push('/');
+        } else {
+          // RESTORATION MODE: Account exists in Auth but not Firestore
+          // We recreate the profile using Auth data to unblock the user
+          const isSystemAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
+          
+          await setDoc(userDocRef, {
+            id: user.uid,
+            email: user.email,
+            firstName: user.displayName?.split(' ')[0] || 'Member',
+            lastName: user.displayName?.split(' ').slice(1).join(' ') || '',
+            role: isSystemAdmin ? 'admin' : 'user',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+
+          // Also ensure admin role doc if applicable
+          if (isSystemAdmin) {
+            await setDoc(doc(db, 'user_roles_admins', user.uid), {
+              uid: user.uid,
+              assignedAt: serverTimestamp(),
+            }, { merge: true });
+          }
+
+          toast({
+            title: "Profile Restored",
+            description: "Your energy profile was synchronized successfully.",
+          });
+
+          if (isSystemAdmin) router.push('/admin/dashboard');
+          else router.push('/');
         }
       };
-      checkRoleAndRedirect();
+      syncProfileAndRedirect();
     }
-  }, [mounted, user, isUserLoading, router, db]);
+  }, [mounted, user, isUserLoading, router, db, toast]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,68 +84,19 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const authUser = userCredential.user;
-
-      // Self-healing for Admin role if logging in with the specific admin email
-      if (email.toLowerCase() === 'admin@gmail.com') {
-        const adminDoc = await getDoc(doc(db, 'user_roles_admins', authUser.uid));
-        if (!adminDoc.exists()) {
-          await setDoc(doc(db, 'user_roles_admins', authUser.uid), {
-            uid: authUser.uid,
-            assignedAt: serverTimestamp(),
-          });
-          await setDoc(doc(db, 'users', authUser.uid), {
-            role: 'admin',
-            updatedAt: serverTimestamp()
-          }, { merge: true });
-        }
-      }
-
-      const userDocRef = doc(db, 'users', authUser.uid);
-      let userDoc = await getDoc(userDocRef);
-      
-      // SELF-HEALING: If Auth user exists but Firestore profile is missing
-      if (!userDoc.exists() && email.toLowerCase() !== 'admin@gmail.com') {
-        await setDoc(userDocRef, {
-          id: authUser.uid,
-          email: authUser.email,
-          firstName: authUser.displayName?.split(' ')[0] || 'User',
-          lastName: authUser.displayName?.split(' ').slice(1).join(' ') || '',
-          role: 'user',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        userDoc = await getDoc(userDocRef);
-      }
-
-      const userData = userDoc.data();
-      const actualRole = userData?.role || (email.toLowerCase() === 'admin@gmail.com' ? 'admin' : 'user');
-      const userName = userData?.firstName || 'User';
-
-      if (actualRole === 'admin') {
-        router.push('/admin/dashboard');
-      } else if (actualRole === 'station_owner') {
-        router.push('/owner/dashboard');
-      } else {
-        router.push('/');
-      }
-
-      toast({
-        title: "Login Successful",
-        description: `Welcome back, ${userName}!`,
-      });
-
+      await signInWithEmailAndPassword(auth, email, password);
+      // Redirection logic is handled by the useEffect above
     } catch (error: any) {
       console.error(error);
       let message = "Invalid email or password.";
       if (error.code === 'auth/user-not-found') message = "No account found with this email.";
       if (error.code === 'auth/wrong-password') message = "Incorrect password.";
+      if (error.code === 'auth/invalid-credential') message = "The credentials provided are invalid.";
       
       toast({
         variant: "destructive",
         title: "Authentication Failed",
-        description: error.message || message,
+        description: message,
       });
     } finally {
       setLoading(false);
@@ -124,6 +107,16 @@ export default function LoginPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
+  // If user is already logged in, show a loading state while the useEffect handles the redirect
+  if (user) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-4">
+        <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
+        <p className="font-black uppercase tracking-widest text-[10px] text-slate-400">Verifying Platform Permissions...</p>
       </div>
     );
   }
