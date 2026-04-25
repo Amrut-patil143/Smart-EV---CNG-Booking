@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Zap, ArrowRight, User, Store, Mail, Phone, Loader2, ShieldCheck } from 'lucide-react'
+import { Zap, ArrowRight, User, Store, Mail, Phone, Loader2, ShieldCheck, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -119,14 +119,17 @@ export default function RegisterPage() {
     } catch (error: any) {
       console.error(error);
       let errorMessage = error.message;
+      let title = "Registration Failed";
+
       if (error.code === 'auth/email-already-in-use') {
-        errorMessage = 'This email address is already in use by another account.';
+        title = "Account Already Exists";
+        errorMessage = 'This email address is already linked to a ChargeConnect profile. Please attempt to sign in instead.';
       }
       
       toast({
         variant: "destructive",
-        title: "Registration Failed",
-        description: errorMessage || "Something went wrong. Please try again.",
+        title: title,
+        description: errorMessage || "Something went wrong. Please verify your details and try again.",
       });
     } finally {
       setLoading(false);

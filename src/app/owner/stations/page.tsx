@@ -56,9 +56,9 @@ export default function OwnerStationsPage() {
     imageUrl: '',
     type: 'EV',
     totalPoints: '4',
-    pricePerUnit: '0.25',
-    latitude: 40.7128,
-    longitude: -74.0060
+    pricePerUnit: '20',
+    latitude: 20.5937,
+    longitude: 78.9629
   });
 
   const handleAddStation = async (e: React.FormEvent) => {
@@ -97,9 +97,9 @@ export default function OwnerStationsPage() {
         imageUrl: '',
         type: 'EV', 
         totalPoints: '4', 
-        pricePerUnit: '0.25',
-        latitude: 40.7128,
-        longitude: -74.0060 
+        pricePerUnit: '20',
+        latitude: 20.5937,
+        longitude: 78.9629 
       });
     } catch (error: any) {
       toast({
@@ -147,218 +147,219 @@ export default function OwnerStationsPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex justify-between items-end">
+    <div className="space-y-8 animate-in fade-in duration-700">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div>
-          <h1 className="text-3xl font-bold font-headline text-primary">My Stations</h1>
-          <p className="text-muted-foreground">Manage your fueling network and submissions</p>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Network</h1>
+          <p className="text-slate-500 mt-2 text-lg">Manage your fueling infrastructure and submissions.</p>
         </div>
         
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
-            <Button className="rounded-full px-6">
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Station
+            <Button className="rounded-2xl h-12 px-8 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
+              <Plus className="mr-2 h-5 w-5" />
+              Provision New Station
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[600px] rounded-[2rem] overflow-y-auto max-h-[90vh]">
+          <DialogContent className="sm:max-w-[600px] rounded-[2.5rem] p-0 overflow-hidden border-none bg-white">
             <form onSubmit={handleAddStation}>
-              <DialogHeader>
-                <DialogTitle className="font-headline text-2xl">Register Station</DialogTitle>
-                <DialogDescription>
-                  Enter details and select the exact location for your new hub.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-6 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Station Name</Label>
+              <div className="bg-[#0F172A] p-10 text-white relative">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-16 -mt-16" />
+                <DialogHeader>
+                  <DialogTitle className="text-3xl font-bold font-headline text-white tracking-tight leading-none">Register Station</DialogTitle>
+                  <DialogDescription className="text-slate-400 font-medium text-base mt-2">
+                    Enter details and select precise location for your new hub.
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+              
+              <div className="p-10 space-y-6 max-h-[60vh] overflow-y-auto hide-scrollbar">
+                <div className="space-y-2.5">
+                  <Label htmlFor="name" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Station Identity</Label>
                   <Input 
                     id="name" 
                     placeholder="e.g. GreenVolt Downtown" 
                     required 
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50 focus:bg-white px-5 font-bold"
                     value={formData.name}
                     onChange={e => setFormData({...formData, name: e.target.value})}
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="imageUrl">Image URL (Optional)</Label>
+                <div className="space-y-2.5">
+                  <Label htmlFor="imageUrl" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Hub Visual (URL)</Label>
                   <div className="relative">
-                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <ImageIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input 
                       id="imageUrl" 
                       placeholder="https://images.unsplash.com/..." 
-                      className="pl-10"
+                      className="h-12 rounded-xl pl-12 border-slate-200 bg-slate-50 focus:bg-white px-5 font-bold"
                       value={formData.imageUrl}
                       onChange={e => setFormData({...formData, imageUrl: e.target.value})}
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400">Leave empty to use a default placeholder.</p>
                 </div>
                 
                 <div className="space-y-3">
                   <div className="flex justify-between items-end">
-                    <Label>Precise Location</Label>
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Geospatial Coordinates</Label>
                     <Button 
                       type="button" 
-                      variant="outline" 
+                      variant="ghost" 
                       size="sm" 
-                      className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest"
+                      className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50"
                       onClick={handleGetCurrentLocation}
                       disabled={isLocating}
                     >
                       {isLocating ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Locate className="h-3 w-3 mr-1" />}
-                      Use My Location
+                      Sync My Location
                     </Button>
                   </div>
-                  <div className="h-64 relative">
+                  <div className="h-64 rounded-2xl overflow-hidden border-2 border-slate-100 shadow-inner">
                     <LocationPickerMap 
                       lat={formData.latitude} 
                       lng={formData.longitude} 
                       onChange={(lat, lng) => setFormData(prev => ({ ...prev, latitude: lat, longitude: lng }))}
                     />
-                    <div className="absolute bottom-4 left-4 right-4 bg-white/90 backdrop-blur-md p-2 rounded-lg border border-slate-200 shadow-sm z-10">
-                      <p className="text-[10px] font-bold text-slate-500 text-center">
-                        LAT: {formData.latitude.toFixed(6)} | LNG: {formData.longitude.toFixed(6)}
-                      </p>
-                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="address">Physical Address</Label>
+                <div className="space-y-2.5">
+                  <Label htmlFor="address" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Physical Address</Label>
                   <Input 
                     id="address" 
                     placeholder="123 Energy Way, Metro City" 
                     required 
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50 focus:bg-white px-5 font-bold"
                     value={formData.address}
                     onChange={e => setFormData({...formData, address: e.target.value})}
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Fuel Type</Label>
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2.5">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Resource Category</Label>
                     <Select value={formData.type} onValueChange={v => setFormData({...formData, type: v})}>
-                      <SelectTrigger>
+                      <SelectTrigger className="h-12 rounded-xl border-slate-200 bg-slate-50 font-bold">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="EV">EV Charging</SelectItem>
-                        <SelectItem value="CNG">CNG Fueling</SelectItem>
-                        <SelectItem value="BOTH">Hybrid (Both)</SelectItem>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="EV" className="font-bold">EV Charging</SelectItem>
+                        <SelectItem value="CNG" className="font-bold">CNG Fueling</SelectItem>
+                        <SelectItem value="BOTH" className="font-bold">Hybrid Node</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="points">Total Units</Label>
+                  <div className="space-y-2.5">
+                    <Label htmlFor="points" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Service Units</Label>
                     <Input 
                       id="points" 
                       type="number" 
                       required 
+                      className="h-12 rounded-xl border-slate-200 bg-slate-50 px-5 font-bold"
                       value={formData.totalPoints}
                       onChange={e => setFormData({...formData, totalPoints: e.target.value})}
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="price">Price per Unit (₹)</Label>
+                <div className="space-y-2.5">
+                  <Label htmlFor="price" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Unit Network Fee (₹)</Label>
                   <Input 
                     id="price" 
                     type="number" 
                     step="0.01" 
                     required 
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50 px-5 font-bold"
                     value={formData.pricePerUnit}
                     onChange={e => setFormData({...formData, pricePerUnit: e.target.value})}
                   />
                 </div>
               </div>
-              <DialogFooter>
-                <Button type="submit" disabled={isSubmitting} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                  {isSubmitting ? <Loader2 className="animate-spin" /> : "Submit for Approval"}
+              <div className="p-10 bg-slate-50 border-t border-slate-100">
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-emerald-600/20">
+                  {isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : "Deploy to Grid"}
                 </Button>
-              </DialogFooter>
+              </div>
             </form>
           </DialogContent>
         </Dialog>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-10 w-10 text-primary animate-spin" />
+        <div className="flex flex-col items-center justify-center py-32 gap-4">
+          <Loader2 className="h-12 w-12 text-emerald-500 animate-spin" />
+          <p className="font-black uppercase tracking-widest text-xs text-slate-300">Syncing Node Registry...</p>
         </div>
       ) : stations?.length === 0 ? (
-        <Card className="p-20 text-center border-dashed border-2 rounded-[2rem]">
-          <MapPin className="h-12 w-12 text-slate-200 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-slate-900">No stations registered</h3>
-          <p className="text-slate-500 mt-2 mb-6">Register your first station to start earning.</p>
-          <Button onClick={() => setIsAddOpen(true)} variant="outline" className="rounded-xl">Add My First Station</Button>
+        <Card className="p-32 text-center border-dashed border-4 border-slate-100 rounded-[3rem] bg-white shadow-inner">
+          <MapPin className="h-16 w-16 text-slate-100 mx-auto mb-8" />
+          <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Infrastructure Void</h3>
+          <p className="text-slate-400 mt-2 mb-10 font-medium">Provision your first node to start serving the grid.</p>
+          <Button onClick={() => setIsAddOpen(true)} variant="outline" className="rounded-2xl h-14 px-10 font-bold border-slate-200">Initialize First Station</Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {stations?.map((station) => (
-            <Card key={station.id} className="overflow-hidden border-none shadow-md group">
-              <div className="h-40 bg-muted relative">
+            <Card key={station.id} className="overflow-hidden border-none shadow-sm hover:shadow-2xl transition-all duration-500 rounded-[2.5rem] bg-white group">
+              <div className="h-56 bg-slate-100 relative overflow-hidden">
                 <img 
                   src={station.imageUrl || `https://picsum.photos/seed/${station.id}/800/600`} 
                   alt={station.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                 />
-                <div className="absolute top-2 right-2 flex gap-1">
-                  <Button size="icon" variant="destructive" className="h-8 w-8 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDelete(station.id)}>
-                    <Trash2 className="h-4 w-4" />
+                <div className="absolute top-6 right-6 flex gap-2">
+                  <Button size="icon" variant="destructive" className="h-10 w-10 rounded-xl shadow-2xl opacity-0 group-hover:opacity-100 transition-all hover:scale-110" onClick={() => handleDelete(station.id)}>
+                    <Trash2 className="h-5 w-5" />
                   </Button>
                 </div>
-                <div className="absolute top-2 left-2">
-                  <Badge className={
-                    station.approvalStatus === 'approved' ? "bg-emerald-500" :
-                    station.approvalStatus === 'rejected' ? "bg-destructive" :
-                    "bg-amber-500"
-                  }>
+                <div className="absolute top-6 left-6">
+                  <Badge className={cn(
+                    "border-none font-black px-4 py-1.5 shadow-xl text-[9px] uppercase tracking-widest",
+                    station.approvalStatus === 'approved' ? "bg-emerald-500 text-white" :
+                    station.approvalStatus === 'rejected' ? "bg-red-500 text-white" :
+                    "bg-amber-500 text-white"
+                  )}>
                     {station.approvalStatus === 'approved' ? "Live" :
-                     station.approvalStatus === 'pending' ? "Under Review" : "Rejected"}
+                     station.approvalStatus === 'pending' ? "In Review" : "Rejected"}
                   </Badge>
                 </div>
               </div>
-              <CardHeader className="pb-2">
+              <CardHeader className="p-8 pb-4">
                 <div className="flex justify-between items-start">
                   <div>
-                    <CardTitle className="font-headline text-lg">{station.name}</CardTitle>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                      <MapPin className="h-3 w-3" /> {station.address}
+                    <CardTitle className="text-2xl font-bold font-headline tracking-tight">{station.name}</CardTitle>
+                    <p className="text-xs text-slate-400 font-bold flex items-center gap-1.5 mt-2">
+                      <MapPin className="h-3.5 w-3.5 text-emerald-500" /> {station.address}
                     </p>
                   </div>
-                  <Badge variant={station.status === 'Active' ? 'default' : 'destructive'} className="rounded-full">
-                    {station.status}
-                  </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-accent/30 p-3 rounded-xl">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Type</p>
-                    <div className="flex items-center gap-1 mt-1">
-                      {station.type === 'EV' ? <Zap className="h-4 w-4 text-primary" /> : <FuelIcon className="h-4 w-4 text-secondary" />}
-                      <span className="font-bold">{station.type}</span>
+              <CardContent className="px-8 pb-8 space-y-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-slate-50 p-4 rounded-[1.5rem] border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Type</p>
+                    <div className="flex items-center gap-2">
+                      {station.type === 'EV' ? <Zap className="h-4 w-4 text-emerald-500" /> : <FuelIcon className="h-4 w-4 text-orange-500" />}
+                      <span className="font-bold text-slate-900 text-sm">{station.type}</span>
                     </div>
                   </div>
-                  <div className="bg-accent/30 p-3 rounded-xl">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Capacity</p>
-                    <p className="font-bold mt-1">{station.totalPoints} Units</p>
+                  <div className="bg-slate-50 p-4 rounded-[1.5rem] border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Capacity</p>
+                    <p className="font-bold text-slate-900 text-sm">{station.totalPoints} Units</p>
                   </div>
                 </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-muted-foreground">Price/unit</span>
-                  <span className="font-bold text-primary">₹{station.pricePerUnit}</span>
+                <div className="flex justify-between items-center pt-4 border-t border-slate-50">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Network Price</span>
+                  <span className="text-xl font-black text-emerald-600 font-headline">₹{station.pricePerUnit} / unit</span>
                 </div>
               </CardContent>
-              <CardFooter className="bg-muted/20 border-t flex gap-2 p-3">
-                <Button variant="outline" size="sm" className="flex-1 rounded-full text-xs">
-                  <Edit3 className="mr-2 h-3 w-3" />
-                  Manage
+              <CardFooter className="bg-slate-50/50 p-4 flex gap-3 border-t border-slate-100">
+                <Button variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
+                  <Edit3 className="mr-2 h-4 w-4" />
+                  Configure
                 </Button>
-                <Button variant="ghost" size="sm" className="flex-1 rounded-full text-xs">
-                  <Clock className="mr-2 h-3 w-3" />
+                <Button variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
+                  <Clock className="mr-2 h-4 w-4" />
                   Schedules
                 </Button>
               </CardFooter>
