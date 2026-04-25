@@ -59,12 +59,10 @@ export default function LoginPage() {
       if (email.toLowerCase() === 'admin@gmail.com') {
         const adminDoc = await getDoc(doc(db, 'user_roles_admins', authUser.uid));
         if (!adminDoc.exists()) {
-          // Provision the admin role document if it's missing
           await setDoc(doc(db, 'user_roles_admins', authUser.uid), {
             uid: authUser.uid,
             assignedAt: serverTimestamp(),
           });
-          // Also update the main user profile to reflect the admin role
           await setDoc(doc(db, 'users', authUser.uid), {
             role: 'admin',
             updatedAt: serverTimestamp()
@@ -72,20 +70,26 @@ export default function LoginPage() {
         }
       }
 
-      const userDoc = await getDoc(doc(db, 'users', authUser.uid));
+      const userDocRef = doc(db, 'users', authUser.uid);
+      let userDoc = await getDoc(userDocRef);
       
-      let actualRole = 'user';
-      let userName = 'User';
-
-      if (userDoc.exists()) {
-        const userData = userDoc.data();
-        actualRole = userData.role;
-        userName = userData.firstName || 'User';
-      } else if (email.toLowerCase() === 'admin@gmail.com') {
-        actualRole = 'admin';
-      } else {
-        throw new Error("Account profile not found. Please register a profile.");
+      // SELF-HEALING: If Auth user exists but Firestore profile is missing
+      if (!userDoc.exists() && email.toLowerCase() !== 'admin@gmail.com') {
+        await setDoc(userDocRef, {
+          id: authUser.uid,
+          email: authUser.email,
+          firstName: authUser.displayName?.split(' ')[0] || 'User',
+          lastName: authUser.displayName?.split(' ').slice(1).join(' ') || '',
+          role: 'user',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        userDoc = await getDoc(userDocRef);
       }
+
+      const userData = userDoc.data();
+      const actualRole = userData?.role || (email.toLowerCase() === 'admin@gmail.com' ? 'admin' : 'user');
+      const userName = userData?.firstName || 'User';
 
       if (actualRole === 'admin') {
         router.push('/admin/dashboard');
