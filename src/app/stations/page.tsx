@@ -135,8 +135,8 @@ export default function StationsListPage() {
                       <Button asChild className="flex-1 bg-[#0F172A] hover:bg-emerald-600 rounded-2xl font-black uppercase tracking-widest text-[10px] h-12 shadow-xl shadow-slate-900/10 text-white transition-all duration-300">
                         <Link href={`/stations/${station.id}`}>Book Slot</Link>
                       </Button>
-                      <Button variant="outline" className="flex-1 rounded-2xl font-black uppercase tracking-widest text-[10px] h-12 border-slate-200 hover:bg-slate-50">
-                        View Info
+                      <Button asChild variant="outline" className="flex-1 rounded-2xl font-black uppercase tracking-widest text-[10px] h-12 border-slate-200 hover:bg-slate-50">
+                        <Link href={`/stations/${station.id}`}>View Info</Link>
                       </Button>
                     </div>
                   </CardContent>
