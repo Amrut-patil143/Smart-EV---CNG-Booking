@@ -123,7 +123,7 @@ export default function RegisterPage() {
 
       if (error.code === 'auth/email-already-in-use') {
         title = "Account Already Exists";
-        errorMessage = 'This email is already in our security system. If you cannot log in, please try "Forgot Password" or attempt to log in to restore your profile.';
+        errorMessage = 'This email is already registered in our system. If you have not verified your email, please Sign In to resend the verification link or reset your registration attempt.';
       }
       
       toast({

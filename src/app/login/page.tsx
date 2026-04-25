@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Zap, ArrowRight, Loader2 } from 'lucide-react'
+import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, useFirestore, useUser } from '@/firebase'
-import { signInWithEmailAndPassword } from 'firebase/auth'
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { signInWithEmailAndPassword, sendEmailVerification, deleteUser, signOut } from 'firebase/auth'
+import { doc, getDoc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function LoginPage() {
@@ -25,14 +25,16 @@ export default function LoginPage() {
   const [mounted, setMounted] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resending, setResending] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // GLOBAL SELF-HEALING: If user is authenticated via Auth but profile is missing in Firestore
+  // GLOBAL SELF-HEALING & VERIFICATION CHECK
   useEffect(() => {
-    if (mounted && !isUserLoading && user && db) {
+    if (mounted && !isUserLoading && user && db && user.emailVerified) {
       const syncProfileAndRedirect = async () => {
         const userDocRef = doc(db, 'users', user.uid);
         const userDoc = await getDoc(userDocRef);
@@ -44,7 +46,6 @@ export default function LoginPage() {
           else router.push('/');
         } else {
           // RESTORATION MODE: Account exists in Auth but not Firestore
-          // We recreate the profile using Auth data to unblock the user
           const isSystemAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
           
           await setDoc(userDocRef, {
@@ -57,7 +58,6 @@ export default function LoginPage() {
             updatedAt: serverTimestamp(),
           }, { merge: true });
 
-          // Also ensure admin role doc if applicable
           if (isSystemAdmin) {
             await setDoc(doc(db, 'user_roles_admins', user.uid), {
               uid: user.uid,
@@ -85,7 +85,6 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Redirection logic is handled by the useEffect above
     } catch (error: any) {
       console.error(error);
       let message = "Invalid email or password.";
@@ -103,6 +102,50 @@ export default function LoginPage() {
     }
   };
 
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setResending(true);
+    try {
+      await sendEmailVerification(user);
+      toast({ title: "Link Sent", description: "A new verification email has been dispatched." });
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Action Failed", description: e.message });
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleResetRegistration = async () => {
+    if (!user || !db || !auth) return;
+    if (confirm("This will permanently delete your unverified account and all partial data, allowing you to register again from scratch. Continue?")) {
+      setDeleting(true);
+      try {
+        const uid = user.uid;
+        // 1. Remove from Firestore
+        await deleteDoc(doc(db, 'users', uid));
+        await deleteDoc(doc(db, 'user_roles_drivers', uid));
+        await deleteDoc(doc(db, 'user_roles_station_owners', uid));
+        
+        // 2. Remove from Auth
+        await deleteUser(user);
+        
+        toast({ title: "Account Cleared", description: "You can now register again with a fresh configuration." });
+        router.push('/register');
+      } catch (e: any) {
+        console.error(e);
+        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Please sign out and try logging in again first." });
+      } finally {
+        setDeleting(false);
+      }
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (!auth) return;
+    await signOut(auth);
+    router.push('/login');
+  };
+
   if (!mounted || isUserLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -111,8 +154,56 @@ export default function LoginPage() {
     );
   }
 
-  // If user is already logged in, show a loading state while the useEffect handles the redirect
-  if (user) {
+  // UNVERIFIED STATE HANDLER
+  if (user && !user.emailVerified) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4">
+        <Card className="w-full max-w-md border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden">
+          <div className="bg-amber-500 p-12 text-center text-white relative">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16" />
+            <Mail className="h-16 w-16 mx-auto mb-6 text-white" />
+            <h2 className="text-3xl font-bold font-headline tracking-tight">Verify Email</h2>
+            <p className="text-amber-50 text-sm mt-2 font-medium opacity-90">
+              Access is restricted until <br /><strong>{user.email}</strong> is verified.
+            </p>
+          </div>
+          <CardContent className="p-10 space-y-6">
+            <div className="space-y-4">
+              <Button 
+                onClick={handleResendVerification} 
+                disabled={resending}
+                className="w-full h-14 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white font-black uppercase tracking-widest text-xs"
+              >
+                {resending ? <Loader2 className="animate-spin" /> : <><Send className="mr-2 h-4 w-4" /> Resend Verification Link</>}
+              </Button>
+              
+              <div className="relative py-4">
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-100" /></div>
+                <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-300 bg-white px-4">OR</div>
+              </div>
+
+              <Button 
+                variant="outline" 
+                onClick={handleResetRegistration} 
+                disabled={deleting}
+                className="w-full h-14 rounded-2xl border-red-100 text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-xs"
+              >
+                {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Delete & Register Again</>}
+              </Button>
+            </div>
+          </CardContent>
+          <CardFooter className="bg-slate-50/50 p-8 border-t border-slate-100 flex justify-center">
+            <Button variant="ghost" onClick={handleSignOut} className="font-bold text-slate-400 hover:text-slate-600">
+              <LogOut className="mr-2 h-4 w-4" /> Switch Account
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
+  // REDIRECTING STATE (User is verified but profile is loading/syncing)
+  if (user && user.emailVerified) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-4">
         <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
