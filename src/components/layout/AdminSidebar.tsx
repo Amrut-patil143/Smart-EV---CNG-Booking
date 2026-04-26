@@ -7,7 +7,6 @@ import {
   Building2, 
   MapPin, 
   Settings, 
-  Database,
   LogOut,
   Zap,
   ChevronLeft,
@@ -51,7 +50,6 @@ export function AdminSidebar() {
     { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
     { name: 'Stations', icon: MapPin, href: '/admin/stations' },
     { name: 'Settings', icon: Settings, href: '/admin/settings' },
-    { name: 'System Logs', icon: Database, href: '/admin/logs' },
   ];
 
   const SidebarContent = () => (
