@@ -26,6 +26,7 @@ import { collection, query, where, doc, setDoc, serverTimestamp, deleteDoc } fro
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
 
 const LocationPickerMap = dynamic(
   () => import('./location-picker-map'),
