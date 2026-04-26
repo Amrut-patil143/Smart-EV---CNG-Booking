@@ -125,7 +125,11 @@ export function AdminSidebar() {
               <Menu className="h-6 w-6" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-72">
+          <SheetContent side="left" className="p-0 w-72 border-r-slate-800">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Admin Navigation</SheetTitle>
+              <SheetDescription>Global network controls and user management</SheetDescription>
+            </SheetHeader>
             <SidebarContent />
           </SheetContent>
         </Sheet>
@@ -137,7 +141,7 @@ export function AdminSidebar() {
       </div>
 
       <aside className={cn(
-        "hidden lg:flex h-screen sticky top-0 bg-[#0F172A] transition-all duration-300 flex-col z-40 shadow-2xl",
+        "hidden lg:flex h-screen sticky top-0 bg-[#0F172A] transition-all duration-300 flex flex-col z-40 shadow-2xl",
         isCollapsed ? "w-20" : "w-64"
       )}>
         <SidebarContent />
