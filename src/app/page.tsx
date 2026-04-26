@@ -85,9 +85,11 @@ export default function UserDashboard() {
             <p className="text-blue-50 text-lg max-w-xl mb-8 opacity-90">
               Your network is ready. Explore approved high-speed energy stations near you.
             </p>
-            <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" suppressHydrationWarning>
-              <Navigation className="mr-2 h-5 w-5" />
-              Find Nearest
+            <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" suppressHydrationWarning asChild>
+              <Link href="/stations">
+                <Navigation className="mr-2 h-5 w-5" />
+                Find Nearest
+              </Link>
             </Button>
           </div>
         </section>
