@@ -1,4 +1,3 @@
-
 "use client"
 
 import { 
@@ -6,7 +5,6 @@ import {
   Users, 
   Building2, 
   MapPin, 
-  CreditCard, 
   DollarSign, 
   FileBarChart, 
   Bell, 
@@ -54,7 +52,6 @@ export function AdminSidebar() {
     { name: 'Users', icon: Users, href: '/admin/users' },
     { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
     { name: 'Stations', icon: MapPin, href: '/admin/stations' },
-    { name: 'Payments', icon: CreditCard, href: '/admin/payments' },
     { name: 'Earnings', icon: DollarSign, href: '/admin/earnings' },
     { name: 'Reports', icon: FileBarChart, href: '/admin/reports' },
     { name: 'Notifications', icon: Bell, href: '/admin/notifications' },
@@ -122,8 +119,11 @@ export function AdminSidebar() {
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-72 border-r-slate-800">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Admin Navigation</SheetTitle>
+            <SheetHeader className="p-6 border-b text-left">
+              <SheetTitle className="flex items-center gap-2 font-headline text-xl">
+                <Zap className="h-5 w-5 text-emerald-500 fill-emerald-500" />
+                EcoCharge Admin
+              </SheetTitle>
               <SheetDescription>Global network controls and user management</SheetDescription>
             </SheetHeader>
             <SidebarContent />
