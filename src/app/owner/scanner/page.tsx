@@ -15,13 +15,13 @@ import {
   Zap, 
   Search, 
   Loader2, 
-  AlertCircle 
+  AlertCircle,
+  Cpu
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore } from '@/firebase'
-import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp } from 'firebase/firestore'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function ScannerPage() {
@@ -103,16 +103,47 @@ export default function ScannerPage() {
     if (!db || !scannedResult) return;
     setIsValidating(true);
     try {
+      // 1. Fetch Station capacity to see how many ports we have
+      const stationDoc = await getDoc(doc(db, 'stations', scannedResult.stationId));
+      if (!stationDoc.exists()) throw new Error("Station not found");
+      
+      const totalPoints = stationDoc.data().totalPoints || 1;
+      
+      // 2. Fetch all currently Checked-in bookings for this station to find an empty port
+      const q = query(
+        collection(db, 'bookings'), 
+        where('stationId', '==', scannedResult.stationId),
+        where('status', '==', 'Checked-in')
+      );
+      const activeSessions = await getDocs(q);
+      const occupiedPorts = activeSessions.docs.map(d => d.data().assignedPort);
+      
+      // 3. Find first available port label (Unit 1, Unit 2...)
+      let assignedPort = 'Unit 1';
+      for (let i = 1; i <= totalPoints; i++) {
+        const portLabel = `Unit ${i}`;
+        if (!occupiedPorts.includes(portLabel)) {
+          assignedPort = portLabel;
+          break;
+        }
+      }
+
       await updateDoc(doc(db, 'bookings', scannedResult.id), {
         status: 'Checked-in',
+        assignedPort: assignedPort,
         checkInTime: new Date().toISOString(),
         updatedAt: serverTimestamp()
       });
-      toast({ title: "Checked In Successfully", description: "Session started. Unit is now delivering energy." });
+
+      toast({ 
+        title: "Check-In Success", 
+        description: `Session active on ${assignedPort}. Hardware initialized.` 
+      });
+      
       setScannedResult(null);
       setBookingIdInput('');
-    } catch (e) {
-      toast({ variant: "destructive", title: "Action Failed", description: "Failed to update reservation state." });
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Action Failed", description: e.message || "Failed to update state." });
     } finally {
       setIsValidating(false);
     }
@@ -126,7 +157,7 @@ export default function ScannerPage() {
           <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Security Terminal</span>
         </div>
         <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Identity Validator</h1>
-        <p className="text-slate-500 mt-2 text-lg">Verify customer access passes for your stations.</p>
+        <p className="text-slate-500 mt-2 text-lg">Verify customer access passes and assign available units.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
@@ -224,7 +255,7 @@ export default function ScannerPage() {
                       onClick={handleCheckIn}
                       disabled={isValidating}
                     >
-                      {isValidating ? <Loader2 className="animate-spin" /> : "Execute Check-In"}
+                      {isValidating ? <Loader2 className="animate-spin" /> : "Auto-Assign Unit & Check-In"}
                     </Button>
                   </div>
                 </div>
@@ -235,7 +266,7 @@ export default function ScannerPage() {
                     <Camera className="h-24 w-24 text-emerald-600/30 relative z-10" />
                   </div>
                   <h3 className="text-2xl font-bold font-headline mb-3 text-slate-900">Ready for Scrutiny</h3>
-                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4">Initialize the optical scanner to read customer QR energy passes.</p>
+                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4">Initialize the optical scanner to read customer QR energy passes and assign units.</p>
                   <Button 
                     size="lg" 
                     className="rounded-2xl px-14 h-16 text-sm font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20 text-white transition-all hover:scale-105" 
@@ -277,14 +308,14 @@ export default function ScannerPage() {
 
           <Card className="border-none shadow-sm rounded-[2rem] bg-[#0F172A] text-white">
             <CardHeader className="p-8 pb-4">
-              <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-400">Terminal Directives</CardTitle>
+              <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-400">Assignment Logic</CardTitle>
             </CardHeader>
             <CardContent className="p-8 pt-0">
               <div className="space-y-4">
                 {[
-                  { step: "1", text: "Customer presents QR energy pass from 'My Reservations'." },
-                  { step: "2", text: "Ensure adequate ambient light for the optical lens." },
-                  { step: "3", text: "Once valid, verify vehicle details before check-in." }
+                  { step: "1", text: "System automatically identifies free units in the station hardware." },
+                  { step: "2", text: "Assigns 'Unit X' to the user based on station load." },
+                  { step: "3", text: "Displays assigned unit immediately on owner terminal." }
                 ].map((item, i) => (
                   <div key={i} className="flex gap-4 items-start group">
                     <div className="h-6 w-6 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[10px] font-black text-emerald-400 group-hover:bg-emerald-500 group-hover:text-white transition-colors">{item.step}</div>

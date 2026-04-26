@@ -4,7 +4,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Activity, User, Zap, Clock, StopCircle, Loader2 } from 'lucide-react'
+import { Activity, User, Zap, Clock, StopCircle, Loader2, Cpu } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
@@ -22,7 +22,6 @@ export default function OwnerSessionsPage() {
 
   const activeSessionsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Filtering by ownerId and status to correctly manage active deliveries
     return query(
       collection(db, 'bookings'), 
       where('ownerId', '==', user.uid),
@@ -52,11 +51,11 @@ export default function OwnerSessionsPage() {
     <div className="space-y-12 animate-in fade-in duration-700">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Active Deliveries</h1>
-          <p className="text-slate-500 mt-2 text-lg">Real-time monitoring of energy delivery units</p>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Live Power Grid</h1>
+          <p className="text-slate-500 mt-2 text-lg">Real-time monitoring of specific hardware units.</p>
         </div>
         <Button variant="outline" className="rounded-2xl h-12 px-6 font-bold border-slate-200 bg-white">
-          Session History
+          Archive
         </Button>
       </div>
 
@@ -81,22 +80,25 @@ export default function OwnerSessionsPage() {
                     <Activity className="h-5 w-5 text-emerald-500 animate-pulse" />
                     <CardTitle className="text-xl font-bold font-headline">{session.type} Charging Point</CardTitle>
                   </div>
-                  <Badge className="bg-emerald-500 text-white border-none font-black text-[9px] px-4 py-1.5 uppercase tracking-widest">Live</Badge>
+                  <Badge className="bg-emerald-500 text-white border-none font-black text-[9px] px-4 py-1.5 uppercase tracking-widest">Active</Badge>
                 </div>
-                <CardDescription className="text-slate-400 font-bold text-[10px] uppercase tracking-tighter">Reservation: #{session.uniqueBookingId}</CardDescription>
+                <div className="flex items-center gap-2 mt-2">
+                   <Cpu className="h-3 w-3 text-slate-400" />
+                   <CardDescription className="text-emerald-600 font-black text-[10px] uppercase tracking-widest">Assigned Hardware: {session.assignedPort || 'Detecting...'}</CardDescription>
+                </div>
               </CardHeader>
               <CardContent className="p-10 pt-0 space-y-8">
                 <div className="grid grid-cols-2 gap-6">
                   <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Consumer</p>
-                    <p className="font-bold flex items-center gap-2 text-slate-900">
-                      <User className="h-4 w-4 text-emerald-500" /> User {session.userId.substring(0, 5)}
+                    <p className="font-bold flex items-center gap-2 text-slate-900 truncate">
+                      <User className="h-4 w-4 text-emerald-500" /> User: {session.userId.substring(0, 8)}
                     </p>
                   </div>
                   <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Uptime</p>
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Pass ID</p>
                     <p className="font-bold flex items-center gap-2 text-slate-900">
-                      <Clock className="h-4 w-4 text-emerald-500" /> Active
+                      #{session.uniqueBookingId}
                     </p>
                   </div>
                 </div>
@@ -116,7 +118,7 @@ export default function OwnerSessionsPage() {
                     className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-red-500/10"
                     onClick={() => handleEndSession(session.id)}
                   >
-                    <StopCircle className="mr-2 h-5 w-5" /> Terminate
+                    <StopCircle className="mr-2 h-5 w-5" /> Finalize Delivery
                   </Button>
                 </div>
               </CardContent>

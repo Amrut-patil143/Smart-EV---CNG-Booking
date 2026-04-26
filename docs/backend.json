@@ -63,9 +63,9 @@
         "id": { "type": "string" },
         "userId": { "type": "string" },
         "vehicleNumber": { "type": "string" },
-        "type": { "type": "string", "enum": ["Car", "Bike", "Auto", "Other"] },
-        "fuelType": { "type": "string", "enum": ["EV", "CNG"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "type": { "type": "string", enum: ["Car", "Bike", "Auto", "Other"] },
+        "fuelType": { "type": "string", enum: ["EV", "CNG"] },
+        "createdAt": { "type": "string", format: "date-time" }
       },
       "required": ["id", "userId", "vehicleNumber", "type", "fuelType"]
     },
@@ -111,7 +111,7 @@
         },
         "totalPoints": {
           "type": "number",
-          "description": "Total points available."
+          "description": "Total charging/fueling points available."
         },
         "pricePerUnit": {
           "type": "number",
@@ -257,6 +257,10 @@
           "type": "string",
           "description": "Booking status.",
           "enum": ["Upcoming", "Checked-in", "Completed", "Cancelled", "No-show"]
+        },
+        "assignedPort": {
+          "type": "string",
+          "description": "The specific physical port/unit assigned at check-in (e.g. 'Unit 1')."
         },
         "checkInTime": {
           "type": "string",
