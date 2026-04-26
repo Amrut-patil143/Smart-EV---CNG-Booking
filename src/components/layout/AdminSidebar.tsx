@@ -56,7 +56,6 @@ export function AdminSidebar() {
     { name: 'Users', icon: Users, href: '/admin/users' },
     { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
     { name: 'Stations', icon: MapPin, href: '/admin/stations' },
-    { name: 'Bookings', icon: Ticket, href: '/admin/bookings' },
     { name: 'Sessions', icon: Activity, href: '/admin/sessions' },
     { name: 'Payments', icon: CreditCard, href: '/admin/payments' },
     { name: 'Earnings', icon: DollarSign, href: '/admin/earnings' },
