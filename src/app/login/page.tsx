@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send, ShieldCheck, KeyRound } from 'lucide-react'
+import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send, ShieldCheck, KeyRound, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -89,8 +89,12 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error(error);
       let message = "Invalid email or password.";
-      if (error.code === 'auth/invalid-credential') message = "The security key or email provided is incorrect.";
-      if (error.code === 'auth/user-not-found') message = "No account found with this identity.";
+      if (error.code === 'auth/invalid-credential') {
+        message = "The security key or email provided is incorrect. If you forgot your password, please use the 'Reset Key' tool.";
+      }
+      if (error.code === 'auth/user-not-found') {
+        message = "No account found with this identity. Please register to join the network.";
+      }
       
       toast({
         variant: "destructive",
@@ -125,7 +129,7 @@ export default function LoginPage() {
       await sendPasswordResetEmail(auth!, email);
       toast({ title: "Reset Link Sent", description: "Please check your inbox to update your security key." });
     } catch (e: any) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to send reset email. Verify your address." });
+      toast({ variant: "destructive", title: "Error", description: "Failed to send reset email. Verify your address is correct." });
     } finally {
       setResetting(false);
     }
@@ -133,7 +137,7 @@ export default function LoginPage() {
 
   const handleResetRegistration = async () => {
     if (!user || !db || !auth) return;
-    if (confirm("Permanently delete this unverified account and all associated data? This allows you to register again from scratch with the same email.")) {
+    if (confirm("Permanently delete this unverified account and all associated data? This allows you to register again from scratch with the same email. This action cannot be undone.")) {
       setDeleting(true);
       try {
         const uid = user.uid;
@@ -146,11 +150,11 @@ export default function LoginPage() {
         // 2. Remove from Auth
         await deleteUser(user);
         
-        toast({ title: "Account Cleared", description: "You can now register again with a fresh configuration." });
+        toast({ title: "Account Cleared", description: "Identity removed. You can now register again with a fresh configuration." });
         router.push('/register');
       } catch (e: any) {
         console.error(e);
-        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Sign out and try logging in again first." });
+        toast({ variant: "destructive", title: "Action Failed", description: "For security, please sign out and sign in again before deleting your account." });
       } finally {
         setDeleting(false);
       }
@@ -197,18 +201,24 @@ export default function LoginPage() {
               
               <div className="relative py-4">
                 <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-100" /></div>
-                <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-300 bg-white px-4">OR</div>
+                <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-300 bg-white px-4">STUCK?</div>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-[10px] text-center font-black uppercase tracking-widest text-slate-400 mb-3">Incorrect details? Start fresh.</p>
+              <div className="space-y-3 p-6 bg-red-50 rounded-3xl border border-red-100">
+                <div className="flex items-center gap-2 mb-2">
+                   <AlertTriangle className="h-4 w-4 text-red-500" />
+                   <p className="text-[10px] font-black uppercase tracking-widest text-red-600">Account Reset Tool</p>
+                </div>
+                <p className="text-[11px] text-red-500/80 font-bold leading-relaxed mb-4">
+                  Need to change your role or name? Delete this unverified account to register again from scratch.
+                </p>
                 <Button 
                   variant="outline" 
                   onClick={handleResetRegistration} 
                   disabled={deleting}
-                  className="w-full h-14 rounded-2xl border-red-100 text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-xs"
+                  className="w-full h-12 rounded-xl border-red-200 text-red-600 hover:bg-red-50 font-black uppercase tracking-widest text-[10px]"
                 >
-                  {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Delete Account & Register Again</>}
+                  {deleting ? <Loader2 className="animate-spin h-4 w-4" /> : <><Trash2 className="mr-2 h-4 w-4" /> Clear & Register Again</>}
                 </Button>
               </div>
             </div>

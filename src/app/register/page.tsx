@@ -127,7 +127,7 @@ export default function RegisterPage() {
 
       if (error.code === 'auth/email-already-in-use') {
         title = "Identity Already Exists";
-        errorMessage = 'This email is already in the system. If you never verified, go to "Sign In" and use the "Delete & Register Again" tool.';
+        errorMessage = 'This email is already in the system. If you never verified, go to "Sign In" and use the "Clear & Register Again" tool to start over.';
       }
       
       toast({
