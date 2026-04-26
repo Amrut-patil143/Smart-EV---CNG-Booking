@@ -22,11 +22,12 @@ import {
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase'
-import { collection, query, where, doc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore'
+import { collection, query, where, doc, setDoc, serverTimestamp, deleteDoc, updateDoc } from 'firebase/firestore'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import Link from 'next/link'
 
 const LocationPickerMap = dynamic(
   () => import('./location-picker-map'),
@@ -43,6 +44,7 @@ export default function OwnerStationsPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [editingStationId, setEditingStationId] = useState<string | null>(null);
 
   const stationsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -62,51 +64,82 @@ export default function OwnerStationsPage() {
     longitude: 78.9629
   });
 
+  const resetForm = () => {
+    setFormData({ 
+      name: '', 
+      address: '', 
+      imageUrl: '',
+      type: 'EV', 
+      totalPoints: '4', 
+      pricePerUnit: '20',
+      latitude: 20.5937,
+      longitude: 78.9629 
+    });
+    setEditingStationId(null);
+  };
+
+  const handleOpenAdd = () => {
+    resetForm();
+    setIsAddOpen(true);
+  };
+
+  const handleEdit = (station: any) => {
+    setEditingStationId(station.id);
+    setFormData({
+      name: station.name || '',
+      address: station.address || '',
+      imageUrl: station.imageUrl || '',
+      type: station.type || 'EV',
+      totalPoints: (station.totalPoints || 4).toString(),
+      pricePerUnit: (station.pricePerUnit || 20).toString(),
+      latitude: station.latitude || 20.5937,
+      longitude: station.longitude || 78.9629
+    });
+    setIsAddOpen(true);
+  };
+
   const handleAddStation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !user) return;
 
     setIsSubmitting(true);
-    const stationId = doc(collection(db, 'stations')).id;
     
     try {
-      await setDoc(doc(db, 'stations', stationId), {
-        id: stationId,
-        ownerId: user.uid,
+      const stationData = {
         name: formData.name,
         address: formData.address,
-        imageUrl: formData.imageUrl || `https://picsum.photos/seed/${stationId}/800/600`,
+        imageUrl: formData.imageUrl || `https://picsum.photos/seed/${editingStationId || Date.now()}/800/600`,
         type: formData.type,
         totalPoints: parseInt(formData.totalPoints),
         pricePerUnit: parseFloat(formData.pricePerUnit),
-        status: 'Active',
-        approvalStatus: 'pending',
         latitude: formData.latitude,
         longitude: formData.longitude,
-        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
 
-      toast({
-        title: "Station Added",
-        description: "Your station has been submitted for administrative approval.",
-      });
+      if (editingStationId) {
+        await updateDoc(doc(db, 'stations', editingStationId), stationData);
+        toast({ title: "Station Updated", description: "Node parameters have been synchronized." });
+      } else {
+        const stationId = doc(collection(db, 'stations')).id;
+        await setDoc(doc(db, 'stations', stationId), {
+          ...stationData,
+          id: stationId,
+          ownerId: user.uid,
+          status: 'Active',
+          approvalStatus: 'pending',
+          createdAt: serverTimestamp(),
+        });
+        toast({ title: "Station Added", description: "Your station has been submitted for administrative approval." });
+      }
+      
       setIsAddOpen(false);
-      setFormData({ 
-        name: '', 
-        address: '', 
-        imageUrl: '',
-        type: 'EV', 
-        totalPoints: '4', 
-        pricePerUnit: '20',
-        latitude: 20.5937,
-        longitude: 78.9629 
-      });
+      resetForm();
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Failed to add station. Please check permissions.",
+        title: "Operation Failed",
+        description: error.message || "Failed to save station details.",
       });
     } finally {
       setIsSubmitting(false);
@@ -139,11 +172,13 @@ export default function OwnerStationsPage() {
 
   const handleDelete = async (id: string) => {
     if (!db) return;
+    if (!confirm("Are you sure you want to decommission this station node? This cannot be undone.")) return;
+    
     try {
       await deleteDoc(doc(db, 'stations', id));
-      toast({ title: "Station Deleted" });
+      toast({ title: "Station Decommissioned" });
     } catch (e) {
-      toast({ variant: "destructive", title: "Error", description: "Delete failed." });
+      toast({ variant: "destructive", title: "Error", description: "Operation failed." });
     }
   };
 
@@ -155,9 +190,12 @@ export default function OwnerStationsPage() {
           <p className="text-slate-500 mt-2 text-lg">Manage your fueling infrastructure and submissions.</p>
         </div>
         
-        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+        <Dialog open={isAddOpen} onOpenChange={(open) => {
+          setIsAddOpen(open);
+          if (!open) resetForm();
+        }}>
           <DialogTrigger asChild>
-            <Button className="rounded-2xl h-12 px-8 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
+            <Button onClick={handleOpenAdd} className="rounded-2xl h-12 px-8 font-bold bg-[#0F172A] hover:bg-[#1E293B] shadow-xl shadow-slate-900/10 text-white">
               <Plus className="mr-2 h-5 w-5" />
               Provision New Station
             </Button>
@@ -167,9 +205,11 @@ export default function OwnerStationsPage() {
               <div className="bg-[#0F172A] p-10 text-white relative">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-16 -mt-16" />
                 <DialogHeader>
-                  <DialogTitle className="text-3xl font-bold font-headline text-white tracking-tight leading-none">Register Station</DialogTitle>
+                  <DialogTitle className="text-3xl font-bold font-headline text-white tracking-tight leading-none">
+                    {editingStationId ? "Manage Station" : "Register Station"}
+                  </DialogTitle>
                   <DialogDescription className="text-slate-400 font-medium text-base mt-2">
-                    Enter details and select precise location for your new hub.
+                    {editingStationId ? "Update existing node parameters and coordinates." : "Enter details and select precise location for your new hub."}
                   </DialogDescription>
                 </DialogHeader>
               </div>
@@ -278,7 +318,7 @@ export default function OwnerStationsPage() {
               </div>
               <div className="p-10 bg-slate-50 border-t border-slate-100">
                 <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-emerald-600/20">
-                  {isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : "Deploy to Grid"}
+                  {isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : editingStationId ? "Save Changes" : "Deploy to Grid"}
                 </Button>
               </div>
             </form>
@@ -296,7 +336,7 @@ export default function OwnerStationsPage() {
           <MapPin className="h-16 w-16 text-slate-100 mx-auto mb-8" />
           <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Infrastructure Void</h3>
           <p className="text-slate-400 mt-2 mb-10 font-medium">Provision your first node to start serving the grid.</p>
-          <Button onClick={() => setIsAddOpen(true)} variant="outline" className="rounded-2xl h-14 px-10 font-bold border-slate-200">Initialize First Station</Button>
+          <Button onClick={handleOpenAdd} variant="outline" className="rounded-2xl h-14 px-10 font-bold border-slate-200">Initialize First Station</Button>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -355,13 +395,15 @@ export default function OwnerStationsPage() {
                 </div>
               </CardContent>
               <CardFooter className="bg-slate-50/50 p-4 flex gap-3 border-t border-slate-100">
-                <Button variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
+                <Button onClick={() => handleEdit(station)} variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
                   <Edit3 className="mr-2 h-4 w-4" />
                   Configure
                 </Button>
-                <Button variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
-                  <Clock className="mr-2 h-4 w-4" />
-                  Schedules
+                <Button asChild variant="ghost" size="sm" className="flex-1 rounded-xl font-black uppercase tracking-widest text-[9px] h-11 hover:bg-white hover:shadow-sm transition-all">
+                  <Link href="/owner/slots">
+                    <Clock className="mr-2 h-4 w-4" />
+                    Schedules
+                  </Link>
                 </Button>
               </CardFooter>
             </Card>
