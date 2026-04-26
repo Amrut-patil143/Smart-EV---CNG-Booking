@@ -6,7 +6,6 @@ import {
   Users, 
   Building2, 
   MapPin, 
-  Bell, 
   Settings, 
   Database,
   LogOut,
@@ -51,7 +50,6 @@ export function AdminSidebar() {
     { name: 'Users', icon: Users, href: '/admin/users' },
     { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
     { name: 'Stations', icon: MapPin, href: '/admin/stations' },
-    { name: 'Notifications', icon: Bell, href: '/admin/notifications' },
     { name: 'Settings', icon: Settings, href: '/admin/settings' },
     { name: 'System Logs', icon: Database, href: '/admin/logs' },
   ];
