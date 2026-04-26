@@ -298,6 +298,23 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Notification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Notification",
+      "type": "object",
+      "description": "Alerts sent to users about their bookings and sessions.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["confirmation", "reminder", "completion"] },
+        "sentToPhone": { "type": "string" },
+        "status": { "type": "string", "enum": ["unread", "read"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "createdAt"]
     }
   },
   "auth": {
@@ -335,6 +352,20 @@
           "params": [
             { "name": "userId" },
             { "name": "vehicleId" }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": {
+            "$ref": "#/backend/entities/Notification"
+          },
+          "description": "User specific alerts.",
+          "params": [
+            { "name": "userId" },
+            { "name": "notificationId" }
           ]
         }
       },

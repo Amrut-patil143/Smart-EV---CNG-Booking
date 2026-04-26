@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Activity, User, Zap, Clock, StopCircle, Loader2, Cpu } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, query, where, doc, updateDoc, serverTimestamp, getDoc, setDoc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function OwnerSessionsPage() {
@@ -31,14 +31,34 @@ export default function OwnerSessionsPage() {
 
   const { data: sessions, isLoading } = useCollection(activeSessionsQuery);
 
-  const handleEndSession = async (id: string) => {
+  const handleEndSession = async (session: any) => {
     if (!db) return;
     try {
-      await updateDoc(doc(db, 'bookings', id), {
+      await updateDoc(doc(db, 'bookings', session.id), {
         status: 'Completed',
         updatedAt: serverTimestamp(),
         checkOutTime: new Date().toISOString()
       });
+
+      // Fetch user profile and station name for notification
+      const userDoc = await getDoc(doc(db, 'users', session.userId));
+      const stationDoc = await getDoc(doc(db, 'stations', session.stationId));
+      const userData = userDoc.data();
+      const stationName = stationDoc.data()?.name || "Station";
+
+      // Create notification for user
+      const notificationId = doc(collection(db, 'users', session.userId, 'notifications')).id;
+      await setDoc(doc(db, 'users', session.userId, 'notifications', notificationId), {
+        id: notificationId,
+        userId: session.userId,
+        title: "Session Completed",
+        message: `Your fueling session at ${stationName} is complete. Thank you for using ChargeConnect!`,
+        type: 'completion',
+        sentToPhone: userData?.phoneNumber || 'Not provided',
+        status: 'unread',
+        createdAt: new Date().toISOString()
+      });
+
       toast({ title: "Session Completed", description: "Energy delivery finalized." });
     } catch (e) {
       toast({ variant: "destructive", title: "Error ending session" });
@@ -116,7 +136,7 @@ export default function OwnerSessionsPage() {
                   <Button 
                     variant="destructive" 
                     className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[10px] shadow-xl shadow-red-500/10"
-                    onClick={() => handleEndSession(session.id)}
+                    onClick={() => handleEndSession(session)}
                   >
                     <StopCircle className="mr-2 h-5 w-5" /> Finalize Delivery
                   </Button>

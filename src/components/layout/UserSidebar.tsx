@@ -1,3 +1,4 @@
+
 "use client"
 
 import { 
@@ -10,7 +11,8 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Menu
+  Menu,
+  Bell
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -19,13 +21,15 @@ import { Button } from '@/components/ui/button'
 import { useState, useEffect } from 'react'
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { useUser, useAuth } from '@/firebase'
+import { useUser, useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase'
 import { signOut } from 'firebase/auth'
+import { collection, query, where } from 'firebase/firestore'
 
 export function UserSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
+  const db = useFirestore();
   const { user } = useUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -33,6 +37,16 @@ export function UserSidebar() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const unreadNotificationsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, 'users', user.uid, 'notifications'),
+      where('status', '==', 'unread')
+    );
+  }, [db, user]);
+
+  const { data: unreadNotifications } = useCollection(unreadNotificationsQuery);
 
   const handleLogout = async () => {
     try {
@@ -48,6 +62,7 @@ export function UserSidebar() {
     { name: 'Stations', icon: MapPin, href: '/stations' },
     { name: 'Map View', icon: MapIcon, href: '/map' },
     { name: 'My Bookings', icon: Ticket, href: '/bookings' },
+    { name: 'Alerts', icon: Bell, href: '/notifications', count: unreadNotifications?.length || 0 },
     { name: 'Profile', icon: UserIcon, href: '/profile' },
   ];
 
@@ -70,7 +85,7 @@ export function UserSidebar() {
               key={item.name} 
               href={item.href}
               className={cn(
-                "flex items-center gap-3 px-3 py-3 rounded-xl transition-all group",
+                "flex items-center gap-3 px-3 py-3 rounded-xl transition-all group relative",
                 isActive 
                   ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
                   : "hover:bg-slate-800 text-slate-400 hover:text-white"
@@ -78,6 +93,11 @@ export function UserSidebar() {
             >
               <item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-slate-500 group-hover:text-emerald-400")} />
               {(!isCollapsed || pathname === '/') && <span className="font-semibold">{item.name}</span>}
+              {item.count > 0 && !isCollapsed && (
+                <span className="ml-auto bg-red-500 text-white text-[10px] font-black h-5 w-5 flex items-center justify-center rounded-full">
+                  {item.count}
+                </span>
+              )}
             </Link>
           )
         })}

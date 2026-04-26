@@ -21,7 +21,7 @@ import {
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore } from '@/firebase'
-import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function ScannerPage() {
@@ -133,6 +133,22 @@ export default function ScannerPage() {
         assignedPort: assignedPort,
         checkInTime: new Date().toISOString(),
         updatedAt: serverTimestamp()
+      });
+
+      // Create notification for user
+      const userDoc = await getDoc(doc(db, 'users', scannedResult.userId));
+      const userData = userDoc.data();
+      const notificationId = doc(collection(db, 'users', scannedResult.userId, 'notifications')).id;
+      
+      await setDoc(doc(db, 'users', scannedResult.userId, 'notifications', notificationId), {
+        id: notificationId,
+        userId: scannedResult.userId,
+        title: "Check-in Successful",
+        message: `Your session is now active at ${stationDoc.data().name}. Please use ${assignedPort}.`,
+        type: 'reminder',
+        sentToPhone: userData?.phoneNumber || 'Not provided',
+        status: 'unread',
+        createdAt: new Date().toISOString()
       });
 
       toast({ 

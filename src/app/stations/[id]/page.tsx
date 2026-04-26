@@ -12,7 +12,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useDoc, useMemoFirebase, useUser, useCollection } from '@/firebase'
-import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, collection, getDoc } from 'firebase/firestore'
 import { errorEmitter } from '@/firebase/error-emitter'
 import { FirestorePermissionError } from '@/firebase/errors'
 import { cn } from '@/lib/utils'
@@ -64,45 +64,60 @@ export default function StationDetailsPage() {
 
     setBookingLoading(true);
     
-    const bookingId = doc(collection(db, 'bookings')).id;
-    const uniqueId = `CC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    
-    const bookingData = {
-      id: bookingId,
-      userId: user.uid,
-      ownerId: station.ownerId,
-      stationId: station.id,
-      slotId: slot.replace(/\s/g, '-').toLowerCase(),
-      vehicleId: selectedVehicleId,
-      uniqueBookingId: uniqueId,
-      qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${uniqueId}`,
-      status: 'Upcoming',
-      isPrepaid: false,
-      dateTime: date.toISOString(),
-      type: station.type === 'BOTH' ? 'EV' : station.type,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
+    try {
+      // Fetch user profile to get phone number for notification
+      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      const userData = userDoc.data();
 
-    setDoc(doc(db, 'bookings', bookingId), bookingData)
-      .then(() => {
-        toast({
-          title: "Booking Confirmed",
-          description: `Reservation ${uniqueId} has been created successfully.`,
-        });
-        router.push('/bookings');
-      })
-      .catch((error) => {
-        const permissionError = new FirestorePermissionError({
-          path: `bookings/${bookingId}`,
-          operation: 'create',
-          requestResourceData: bookingData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      })
-      .finally(() => {
-        setBookingLoading(false);
+      const bookingId = doc(collection(db, 'bookings')).id;
+      const uniqueId = `CC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      
+      const bookingData = {
+        id: bookingId,
+        userId: user.uid,
+        ownerId: station.ownerId,
+        stationId: station.id,
+        slotId: slot.replace(/\s/g, '-').toLowerCase(),
+        vehicleId: selectedVehicleId,
+        uniqueBookingId: uniqueId,
+        qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${uniqueId}`,
+        status: 'Upcoming',
+        isPrepaid: false,
+        dateTime: date.toISOString(),
+        type: station.type === 'BOTH' ? 'EV' : station.type,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, 'bookings', bookingId), bookingData);
+
+      // Create notification record
+      const notificationId = doc(collection(db, 'users', user.uid, 'notifications')).id;
+      await setDoc(doc(db, 'users', user.uid, 'notifications', notificationId), {
+        id: notificationId,
+        userId: user.uid,
+        title: "Booking Confirmed",
+        message: `Your reservation at ${station.name} is confirmed for ${date.toLocaleDateString()} at ${slot}.`,
+        type: 'confirmation',
+        sentToPhone: userData?.phoneNumber || 'Not provided',
+        status: 'unread',
+        createdAt: new Date().toISOString()
       });
+
+      toast({
+        title: "Booking Confirmed",
+        description: `Reservation ${uniqueId} has been created successfully.`,
+      });
+      router.push('/bookings');
+    } catch (error: any) {
+      const permissionError = new FirestorePermissionError({
+        path: `bookings`,
+        operation: 'create',
+      });
+      errorEmitter.emit('permission-error', permissionError);
+    } finally {
+      setBookingLoading(false);
+    }
   };
 
   const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];

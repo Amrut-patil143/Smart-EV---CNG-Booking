@@ -41,6 +41,10 @@ service cloud.firestore {
       match /vehicles/{vehicleId} {
         allow read, write: if isOwner(userId);
       }
+      
+      match /notifications/{notificationId} {
+        allow read, write: if isOwner(userId) || isAdminRole();
+      }
     }
 
     match /user_roles_admins/{userId} {
