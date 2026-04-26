@@ -1,3 +1,4 @@
+
 "use client"
 
 import { 
@@ -5,7 +6,6 @@ import {
   Users, 
   Building2, 
   MapPin, 
-  DollarSign, 
   FileBarChart, 
   Bell, 
   Settings, 
@@ -52,7 +52,6 @@ export function AdminSidebar() {
     { name: 'Users', icon: Users, href: '/admin/users' },
     { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
     { name: 'Stations', icon: MapPin, href: '/admin/stations' },
-    { name: 'Earnings', icon: DollarSign, href: '/admin/earnings' },
     { name: 'Reports', icon: FileBarChart, href: '/admin/reports' },
     { name: 'Notifications', icon: Bell, href: '/admin/notifications' },
     { name: 'Settings', icon: Settings, href: '/admin/settings' },
@@ -98,7 +97,7 @@ export function AdminSidebar() {
         <button 
           onClick={handleLogout}
           className={cn(
-            "flex items-center gap-3 px-3 py-3 w-full rounded-lg text-slate-500 hover:bg-red-500/10 hover:text-red-400 transition-all font-bold text-sm",
+            "flex items-center gap-3 px-3 py-3 w-full rounded-lg text-slate-500 hover:bg-red-50/5 hover:text-red-400 transition-all font-bold text-sm",
             isCollapsed ? "justify-center" : ""
           )}
         >
