@@ -21,13 +21,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  Edit2
+  Edit2,
+  CheckCircle2
 } from 'lucide-react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
+import { errorEmitter } from '@/firebase/error-emitter'
+import { FirestorePermissionError } from '@/firebase/errors'
 
 export default function AdminStationsApprovalPage() {
   const db = useFirestore();
@@ -43,20 +46,33 @@ export default function AdminStationsApprovalPage() {
 
   const { data: stations, isLoading } = useCollection(stationsQuery);
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = (id: string) => {
     if (!db) return;
     setProcessingId(id);
-    try {
-      await updateDoc(doc(db, 'stations', id), {
-        approvalStatus: 'approved',
-        updatedAt: serverTimestamp()
+    
+    const docRef = doc(db, 'stations', id);
+    const updateData = {
+      approvalStatus: 'approved',
+      updatedAt: serverTimestamp()
+    };
+
+    updateDoc(docRef, updateData)
+      .then(() => {
+        toast({ 
+          title: "Station Authorized", 
+          description: "The node is now live on the grid." 
+        });
+        setProcessingId(null);
+      })
+      .catch(async (serverError) => {
+        setProcessingId(null);
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
       });
-      toast({ title: "Station Authorized", description: "The node is now live on the grid." });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Action Failed" });
-    } finally {
-      setProcessingId(null);
-    }
   };
 
   const filteredStations = stations?.filter(s => {
@@ -106,68 +122,82 @@ export default function AdminStationsApprovalPage() {
               <p className="text-xs font-bold text-slate-400">Loading node registry...</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
-                  <TableHead className="px-6 py-4 text-[10px] font-black uppercase text-slate-400">Station</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Type</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Owner</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Location</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Units</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Price</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Status</TableHead>
-                  <TableHead className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredStations?.map((station) => (
-                  <TableRow key={station.id} className="hover:bg-slate-50 transition-colors border-slate-50">
-                    <TableCell className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-slate-100 overflow-hidden shadow-sm">
-                          <img src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} className="object-cover w-full h-full" alt="" />
-                        </div>
-                        <span className="font-bold text-slate-900 text-xs">{station.name || 'Unnamed Station'}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <Badge variant="outline" className="rounded-md border-slate-100 text-[10px] font-bold text-slate-500 uppercase px-2 py-0.5">
-                        {station.type || 'N/A'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <span className="text-xs font-medium text-slate-600">Owner ID: {(station.ownerId || '').substring(0, 8)}</span>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <span className="text-xs text-slate-500 truncate max-w-[150px] inline-block">{station.address || 'No Address'}</span>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <span className="text-xs font-bold text-slate-900">{station.totalPoints || 0}</span>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <span className="text-xs font-black text-blue-600">₹{station.pricePerUnit || 0}</span>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <Badge className={cn(
-                        "rounded-md border-none text-[9px] font-black uppercase px-2 py-0.5",
-                        station.approvalStatus === 'approved' ? "bg-emerald-100 text-emerald-600" :
-                        station.approvalStatus === 'rejected' ? "bg-red-100 text-red-600" :
-                        "bg-orange-100 text-orange-600"
-                      )}>
-                        {station.approvalStatus || 'pending'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-6 py-4 text-right">
-                       <div className="flex justify-end gap-1.5">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"><Eye className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all"><Edit2 className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all"><XCircle className="h-4 w-4" /></Button>
-                       </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                    <TableHead className="px-6 py-4 text-[10px] font-black uppercase text-slate-400">Station</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Type</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Owner</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Location</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Units</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Price</TableHead>
+                    <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Status</TableHead>
+                    <TableHead className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredStations?.map((station) => (
+                    <TableRow key={station.id} className="hover:bg-slate-50 transition-colors border-slate-50">
+                      <TableCell className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-lg bg-slate-100 overflow-hidden shadow-sm">
+                            <img src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} className="object-cover w-full h-full" alt="" />
+                          </div>
+                          <span className="font-bold text-slate-900 text-xs">{station.name || 'Unnamed Station'}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <Badge variant="outline" className="rounded-md border-slate-100 text-[10px] font-bold text-slate-500 uppercase px-2 py-0.5">
+                          {station.type || 'N/A'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <span className="text-xs font-medium text-slate-600">Owner ID: {(station.ownerId || '').substring(0, 8)}</span>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <span className="text-xs text-slate-500 truncate max-w-[150px] inline-block">{station.address || 'No Address'}</span>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <span className="text-xs font-bold text-slate-900">{station.totalPoints || 0}</span>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <span className="text-xs font-black text-blue-600">₹{station.pricePerUnit || 0}</span>
+                      </TableCell>
+                      <TableCell className="py-4">
+                        <Badge className={cn(
+                          "rounded-md border-none text-[9px] font-black uppercase px-2 py-0.5",
+                          station.approvalStatus === 'approved' ? "bg-emerald-100 text-emerald-600" :
+                          station.approvalStatus === 'rejected' ? "bg-red-100 text-red-600" :
+                          "bg-orange-100 text-orange-600"
+                        )}>
+                          {station.approvalStatus || 'pending'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-6 py-4 text-right">
+                         <div className="flex justify-end gap-1.5">
+                            {station.approvalStatus === 'pending' && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 rounded-lg text-emerald-500 hover:bg-emerald-50 transition-all"
+                                onClick={() => handleApprove(station.id)}
+                                disabled={processingId === station.id}
+                                title="Approve Station"
+                              >
+                                {processingId === station.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"><Eye className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all"><Edit2 className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all"><XCircle className="h-4 w-4" /></Button>
+                         </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
         <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
