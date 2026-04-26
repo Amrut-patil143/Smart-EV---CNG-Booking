@@ -1,0 +1,231 @@
+
+"use client"
+
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table'
+import { 
+  Search, 
+  Filter, 
+  Loader2, 
+  Ticket, 
+  Building2, 
+  Calendar, 
+  Clock, 
+  MoreHorizontal,
+  ChevronRight,
+  AlertCircle
+} from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { collection, query, orderBy, where } from 'firebase/firestore'
+import { cn } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+export default function AdminBookingsAuditPage() {
+  const db = useFirestore();
+  const [selectedStationId, setSelectedStationId] = useState<string>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // 1. Fetch all stations for the selector
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'stations'), where('approvalStatus', '==', 'approved'));
+  }, [db]);
+  const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+
+  // 2. Fetch bookings based on selection
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    if (selectedStationId === 'all') {
+      return query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
+    }
+    return query(
+      collection(db, 'bookings'), 
+      where('stationId', '==', selectedStationId),
+      orderBy('createdAt', 'desc')
+    );
+  }, [db, selectedStationId]);
+  const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
+  const filteredBookings = useMemo(() => {
+    if (!allBookings) return [];
+    return allBookings.filter(b => 
+      b.uniqueBookingId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      b.userId.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [allBookings, searchTerm]);
+
+  const getStatusColor = (status: string) => {
+    switch(status) {
+      case 'Upcoming': return 'bg-blue-100 text-blue-600 border-none';
+      case 'Checked-in': return 'bg-emerald-100 text-emerald-600 border-none';
+      case 'Completed': return 'bg-slate-100 text-slate-600 border-none';
+      case 'Cancelled': return 'bg-red-100 text-red-600 border-none';
+      default: return 'bg-orange-100 text-orange-600 border-none';
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight font-headline">Network Bookings Audit</h1>
+          <p className="text-slate-500 text-sm font-medium">Global oversight of all energy reservations</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <Card className="lg:col-span-1 border-none shadow-sm rounded-xl overflow-hidden bg-white">
+          <CardHeader className="p-6 border-b bg-slate-50/50">
+            <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-400">Audit Scope</CardTitle>
+            <CardDescription className="text-xs">Select a node to inspect</CardDescription>
+          </CardHeader>
+          <CardContent className="p-6 space-y-4">
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Node Hub</label>
+              <Select value={selectedStationId} onValueChange={setSelectedStationId}>
+                <SelectTrigger className="h-11 rounded-lg border-slate-200 bg-slate-50/50 font-bold text-xs">
+                  <SelectValue placeholder="All Stations" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl">
+                  <SelectItem value="all" className="font-bold text-xs py-3 cursor-pointer">Global Network (All)</SelectItem>
+                  {stations?.map((s) => (
+                    <SelectItem key={s.id} value={s.id} className="font-bold text-xs py-3 cursor-pointer">
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100">
+               <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                 <div className="flex items-center gap-2 mb-2">
+                   <Ticket className="h-4 w-4 text-blue-600" />
+                   <span className="text-[10px] font-black uppercase tracking-widest text-blue-600">Context</span>
+                 </div>
+                 <p className="text-[11px] text-blue-500 font-medium leading-relaxed">
+                   Showing {filteredBookings.length} results for {selectedStationId === 'all' ? 'the entire network' : 'the selected node'}.
+                 </p>
+               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-3 border-none shadow-sm rounded-xl overflow-hidden bg-white">
+          <div className="p-4 border-b flex flex-col md:flex-row gap-4 items-center justify-between">
+             <div className="relative flex-1 max-w-md">
+               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+               <Input 
+                 placeholder="Search by ID or User Identity..." 
+                 className="pl-9 h-11 rounded-lg border-slate-200 bg-slate-50/50 font-medium"
+                 value={searchTerm}
+                 onChange={(e) => setSearchTerm(e.target.value)}
+               />
+             </div>
+             <div className="flex items-center gap-2">
+               <Button variant="outline" size="sm" className="h-11 rounded-lg text-slate-500 px-4 font-bold border-slate-200">
+                 <Filter className="mr-2 h-4 w-4" /> All Status
+               </Button>
+             </div>
+          </div>
+
+          <CardContent className="p-0">
+            {isBookingsLoading ? (
+              <div className="p-20 flex flex-col items-center justify-center gap-4">
+                <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Scanning Grid Ledger...</p>
+              </div>
+            ) : filteredBookings.length === 0 ? (
+              <div className="p-20 text-center">
+                 <Building2 className="h-12 w-12 text-slate-100 mx-auto mb-4" />
+                 <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">No matching reservations found</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 hover:bg-slate-50/50 border-slate-100">
+                      <TableHead className="px-6 py-4 text-[10px] font-black uppercase text-slate-400">Booking ID</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Driver</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Station Node</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Schedule</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Service</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Status</TableHead>
+                      <TableHead className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400">Audit</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredBookings.map((booking) => (
+                      <TableRow key={booking.id} className="hover:bg-slate-50 transition-colors border-slate-50">
+                        <TableCell className="px-6 py-4">
+                          <div className="flex flex-col">
+                            <span className="font-black text-blue-600 text-xs">#{booking.uniqueBookingId}</span>
+                            <span className="text-[9px] text-slate-300 font-bold font-mono">ID: {booking.id.substring(0, 8)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-4">
+                          <div className="flex items-center gap-2">
+                             <div className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center font-black text-[9px] text-slate-400 shadow-inner">
+                               {booking.userId.charAt(0).toUpperCase()}
+                             </div>
+                             <span className="text-xs font-bold text-slate-700">Driver ID: {booking.userId.substring(0, 6)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-4">
+                           <div className="flex items-center gap-1.5">
+                             <Building2 className="h-3 w-3 text-slate-300" />
+                             <span className="text-xs font-medium text-slate-600 truncate max-w-[120px]">
+                               {stations?.find(s => s.id === booking.stationId)?.name || 'Unknown Node'}
+                             </span>
+                           </div>
+                        </TableCell>
+                        <TableCell className="py-4">
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-bold text-slate-900">{new Date(booking.dateTime).toLocaleDateString()}</span>
+                            <span className="text-[9px] font-black text-slate-400 uppercase">{new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-4">
+                           <Badge variant="outline" className="rounded-md border-slate-100 text-slate-400 font-black text-[9px] uppercase px-2 py-0.5">
+                             {booking.type}
+                           </Badge>
+                        </TableCell>
+                        <TableCell className="py-4">
+                          <Badge className={cn("rounded-md font-black text-[9px] uppercase px-2 py-0.5 shadow-sm", getStatusColor(booking.status))}>
+                            {booking.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-6 py-4 text-right">
+                           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-300 hover:text-slate-900 transition-all">
+                             <MoreHorizontal className="h-4 w-4" />
+                           </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+          <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
+             <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Grid Registry Overview</p>
+             <div className="flex items-center gap-1.5">
+               <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold border-slate-200">Export Ledger</Button>
+             </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  )
+}
