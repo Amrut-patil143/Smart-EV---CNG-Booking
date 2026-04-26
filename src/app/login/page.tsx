@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send } from 'lucide-react'
+import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -66,8 +66,8 @@ export default function LoginPage() {
           }
 
           toast({
-            title: "Profile Restored",
-            description: "Your energy profile was synchronized successfully.",
+            title: isSystemAdmin ? "Admin Credentials Verified" : "Profile Restored",
+            description: "Your network profile was synchronized successfully.",
           });
 
           if (isSystemAdmin) router.push('/admin/dashboard');
@@ -88,13 +88,13 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error(error);
       let message = "Invalid email or password.";
-      if (error.code === 'auth/user-not-found') message = "No account found with this email.";
-      if (error.code === 'auth/wrong-password') message = "Incorrect password.";
+      if (error.code === 'auth/user-not-found') message = "No account found with this identity.";
+      if (error.code === 'auth/wrong-password') message = "Incorrect security key.";
       if (error.code === 'auth/invalid-credential') message = "The credentials provided are invalid.";
       
       toast({
         variant: "destructive",
-        title: "Authentication Failed",
+        title: "Access Denied",
         description: message,
       });
     } finally {
@@ -107,7 +107,7 @@ export default function LoginPage() {
     setResending(true);
     try {
       await sendEmailVerification(user);
-      toast({ title: "Link Sent", description: "A new verification email has been dispatched." });
+      toast({ title: "Link Dispatched", description: "A new verification link is on its way to your inbox." });
     } catch (e: any) {
       toast({ variant: "destructive", title: "Action Failed", description: e.message });
     } finally {
@@ -117,7 +117,7 @@ export default function LoginPage() {
 
   const handleResetRegistration = async () => {
     if (!user || !db || !auth) return;
-    if (confirm("This will permanently delete your unverified account and all partial data, allowing you to register again from scratch. Continue?")) {
+    if (confirm("Permanently delete this unverified account and all associated data? This allows you to register again from scratch with the same email.")) {
       setDeleting(true);
       try {
         const uid = user.uid;
@@ -125,6 +125,7 @@ export default function LoginPage() {
         await deleteDoc(doc(db, 'users', uid));
         await deleteDoc(doc(db, 'user_roles_drivers', uid));
         await deleteDoc(doc(db, 'user_roles_station_owners', uid));
+        await deleteDoc(doc(db, 'user_roles_admins', uid));
         
         // 2. Remove from Auth
         await deleteUser(user);
@@ -133,7 +134,7 @@ export default function LoginPage() {
         router.push('/register');
       } catch (e: any) {
         console.error(e);
-        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Please sign out and try logging in again first." });
+        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Try signing out and logging back in first." });
       } finally {
         setDeleting(false);
       }
@@ -156,14 +157,15 @@ export default function LoginPage() {
 
   // UNVERIFIED STATE HANDLER
   if (user && !user.emailVerified) {
+    const isAdminEmail = user.email?.toLowerCase() === 'admin@gmail.com';
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4">
         <Card className="w-full max-w-md border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden">
-          <div className="bg-amber-500 p-12 text-center text-white relative">
+          <div className={isAdminEmail ? "bg-[#0F172A] p-12 text-center text-white relative" : "bg-amber-500 p-12 text-center text-white relative"}>
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16" />
-            <Mail className="h-16 w-16 mx-auto mb-6 text-white" />
-            <h2 className="text-3xl font-bold font-headline tracking-tight">Verify Email</h2>
-            <p className="text-amber-50 text-sm mt-2 font-medium opacity-90">
+            {isAdminEmail ? <ShieldCheck className="h-16 w-16 mx-auto mb-6 text-emerald-400" /> : <Mail className="h-16 w-16 mx-auto mb-6 text-white" />}
+            <h2 className="text-3xl font-bold font-headline tracking-tight">{isAdminEmail ? "Admin Verification" : "Verify Email"}</h2>
+            <p className="text-slate-400 text-sm mt-2 font-medium opacity-90">
               Access is restricted until <br /><strong>{user.email}</strong> is verified.
             </p>
           </div>
@@ -174,7 +176,7 @@ export default function LoginPage() {
                 disabled={resending}
                 className="w-full h-14 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white font-black uppercase tracking-widest text-xs"
               >
-                {resending ? <Loader2 className="animate-spin" /> : <><Send className="mr-2 h-4 w-4" /> Resend Verification Link</>}
+                {resending ? <Loader2 className="animate-spin" /> : <><Send className="mr-2 h-4 w-4" /> Resend Activation Link</>}
               </Button>
               
               <div className="relative py-4">
@@ -188,7 +190,7 @@ export default function LoginPage() {
                 disabled={deleting}
                 className="w-full h-14 rounded-2xl border-red-100 text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-xs"
               >
-                {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Delete & Register Again</>}
+                {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Clear & Register Again</>}
               </Button>
             </div>
           </CardContent>
@@ -202,12 +204,12 @@ export default function LoginPage() {
     );
   }
 
-  // REDIRECTING STATE (User is verified but profile is loading/syncing)
+  // REDIRECTING STATE
   if (user && user.emailVerified) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-4">
         <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
-        <p className="font-black uppercase tracking-widest text-[10px] text-slate-400">Verifying Platform Permissions...</p>
+        <p className="font-black uppercase tracking-widest text-[10px] text-slate-400">Verifying Security Privileges...</p>
       </div>
     );
   }
@@ -229,14 +231,14 @@ export default function LoginPage() {
               Secure Access
             </CardTitle>
             <CardDescription className="text-slate-500 font-medium">
-              Log in to your energy dashboard.
+              Log in to your network dashboard.
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="px-10 pb-8 space-y-6">
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2.5">
-              <Label htmlFor="email" className="font-bold text-xs uppercase tracking-widest text-slate-400">Account Identity</Label>
+              <Label htmlFor="email" className="font-bold text-xs uppercase tracking-widest text-slate-400">Identity Email</Label>
               <Input 
                 id="email" 
                 type="email" 
@@ -250,7 +252,7 @@ export default function LoginPage() {
             <div className="space-y-2.5">
               <div className="flex justify-between items-center">
                 <Label htmlFor="password" className="font-bold text-xs uppercase tracking-widest text-slate-400">Security Key</Label>
-                <Button variant="link" type="button" className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700">Reset Password</Button>
+                <Button variant="link" type="button" className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700">Reset Key</Button>
               </div>
               <Input 
                 id="password" 
@@ -270,7 +272,7 @@ export default function LoginPage() {
                 <Loader2 className="h-6 w-6 animate-spin" />
               ) : (
                 <>
-                  Access Account
+                  Access Terminal
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </>
               )}
@@ -279,7 +281,7 @@ export default function LoginPage() {
         </CardContent>
         <CardFooter className="bg-slate-50/50 p-10 flex flex-col space-y-4 border-t border-slate-100">
           <p className="text-center text-sm font-medium text-slate-500">
-            Don't have an account? <Link href="/register" className="text-emerald-600 font-bold hover:underline">Create account</Link>
+            Need network access? <Link href="/register" className="text-emerald-600 font-bold hover:underline">Register account</Link>
           </p>
         </CardFooter>
       </Card>

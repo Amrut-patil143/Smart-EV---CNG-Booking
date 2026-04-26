@@ -46,7 +46,9 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!auth || !db) return;
 
-    if (!formData.email.toLowerCase().endsWith('@gmail.com')) {
+    const emailLower = formData.email.toLowerCase();
+    
+    if (!emailLower.endsWith('@gmail.com')) {
       toast({
         variant: "destructive",
         title: "Invalid Email Format",
@@ -78,7 +80,7 @@ export default function RegisterPage() {
 
       await sendEmailVerification(user);
 
-      const isSystemAdmin = formData.email.toLowerCase() === 'admin@gmail.com';
+      const isSystemAdmin = emailLower === 'admin@gmail.com';
 
       // 4. Create User Profile
       await setDoc(doc(db, 'users', user.uid), {
@@ -92,7 +94,7 @@ export default function RegisterPage() {
         updatedAt: serverTimestamp(),
       });
 
-      // 5. Assign Role Document
+      // 5. Assign Role Document for Firestore Rules access
       if (isSystemAdmin) {
         await setDoc(doc(db, 'user_roles_admins', user.uid), {
           uid: user.uid,
@@ -112,8 +114,8 @@ export default function RegisterPage() {
 
       setIsVerificationSent(true);
       toast({
-        title: isSystemAdmin ? "Admin Initialized" : "Account Created",
-        description: "Verification email sent. Please check your inbox.",
+        title: isSystemAdmin ? "Admin Account Initialized" : "Account Created",
+        description: "A verification email has been dispatched. Please check your inbox.",
       });
 
     } catch (error: any) {
@@ -123,13 +125,13 @@ export default function RegisterPage() {
 
       if (error.code === 'auth/email-already-in-use') {
         title = "Account Already Exists";
-        errorMessage = 'This email is already registered in our system. If you have not verified your email, please Sign In to resend the verification link or reset your registration attempt.';
+        errorMessage = 'This email is already in the security system. If you have not verified your email, please Sign In to resend the link or reset your registration.';
       }
       
       toast({
         variant: "destructive",
         title: title,
-        description: errorMessage || "Something went wrong. Please verify your details and try again.",
+        description: errorMessage || "Something went wrong. Please verify your details.",
       });
     } finally {
       setLoading(false);
@@ -147,15 +149,17 @@ export default function RegisterPage() {
           </div>
           <CardTitle className="text-3xl font-bold font-headline mb-4 text-slate-900 tracking-tight">Verify Your Email</CardTitle>
           <CardDescription className="text-lg mb-10 text-slate-500 leading-relaxed">
-            We've sent a link to <br /><strong className="text-slate-900">{formData.email}</strong>. <br />Activate your account to continue.
+            We've sent a link to <br /><strong className="text-slate-900">{formData.email}</strong>. <br />Activate your account to access the network.
           </CardDescription>
           <Button asChild className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-[#0F172A] hover:bg-slate-800 shadow-xl shadow-slate-900/20 text-white">
-            <Link href="/login">Return to Login</Link>
+            <Link href="/login">Return to Login Terminal</Link>
           </Button>
         </Card>
       </div>
     );
   }
+
+  const isEmailAdmin = formData.email.toLowerCase() === 'admin@gmail.com';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-body">
@@ -174,11 +178,13 @@ export default function RegisterPage() {
             
             <div className="mt-24 space-y-8">
               <h1 className="text-5xl font-bold font-headline leading-[1.1] tracking-tighter">
-                Join the <br />
-                <span className="text-emerald-400">future of energy.</span>
+                {isEmailAdmin ? "System" : "Join the"} <br />
+                <span className="text-emerald-400">{isEmailAdmin ? "Control Center." : "future of energy."}</span>
               </h1>
               <p className="text-slate-400 text-lg leading-relaxed max-w-xs">
-                Sustainable charging for everyone. Find your next charge in seconds.
+                {isEmailAdmin 
+                  ? "Administer the global ChargeConnect network from this terminal."
+                  : "Sustainable charging for everyone. Find your next charge in seconds."}
               </p>
             </div>
           </div>
@@ -195,24 +201,28 @@ export default function RegisterPage() {
                 </div>
               ))}
             </div>
-            <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Global Community</p>
+            <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Network Community</p>
           </div>
         </div>
 
         <div className="p-8 lg:p-14 bg-white">
           <div className="mb-10">
-            <h2 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">Create Account</h2>
-            <p className="text-slate-500 mt-2 font-medium">Join our energy network today.</p>
+            <h2 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">
+              {isEmailAdmin ? "Admin Initialization" : "Create Account"}
+            </h2>
+            <p className="text-slate-500 mt-2 font-medium">
+              {isEmailAdmin ? "Setting up root system access." : "Join our energy network today."}
+            </p>
           </div>
 
-          {formData.email.toLowerCase() === 'admin@gmail.com' ? (
-             <div className="mb-10 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-4">
-               <div className="p-2 bg-emerald-500 rounded-xl">
-                 <ShieldCheck className="h-5 w-5 text-white" />
+          {isEmailAdmin ? (
+             <div className="mb-10 p-5 bg-emerald-50 border border-emerald-100 rounded-[1.5rem] flex items-center gap-4 animate-in zoom-in-95 duration-500">
+               <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/20">
+                 <ShieldCheck className="h-6 w-6 text-white" />
                </div>
                <div>
-                 <p className="text-xs font-black uppercase text-emerald-600 tracking-widest">Admin Registration</p>
-                 <p className="text-[10px] text-emerald-500 font-medium">This email is reserved for system administration.</p>
+                 <p className="text-xs font-black uppercase text-emerald-600 tracking-widest">Admin Bootstrap Mode</p>
+                 <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-tighter">Email Reserved for Root Privileges</p>
                </div>
              </div>
           ) : (
@@ -233,7 +243,7 @@ export default function RegisterPage() {
                 suppressHydrationWarning
               >
                 <Store className="h-4 w-4" />
-                Owner
+                Host
               </button>
             </div>
           )}
@@ -267,7 +277,7 @@ export default function RegisterPage() {
             </div>
             
             <div className="space-y-2.5">
-              <Label htmlFor="email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email (@gmail.com only)</Label>
+              <Label htmlFor="email" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Account Email (@gmail.com)</Label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
@@ -284,7 +294,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2.5">
-              <Label htmlFor="phoneNumber" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number (Optional)</Label>
+              <Label htmlFor="phoneNumber" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mobile Number (Verified)</Label>
               <div className="relative">
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
@@ -300,7 +310,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2.5">
-              <Label htmlFor="password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Password</Label>
+              <Label htmlFor="password" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Security Password</Label>
               <Input 
                 id="password" 
                 type="password" 
@@ -316,7 +326,7 @@ export default function RegisterPage() {
             <div className="flex items-start space-x-3 pt-3">
               <Checkbox id="terms" required className="mt-1 rounded-md border-slate-300" suppressHydrationWarning />
               <Label htmlFor="terms" className="text-[11px] leading-relaxed text-slate-500 font-medium">
-                I accept the <span className="text-emerald-600 font-bold">Terms</span> and <span className="text-emerald-600 font-bold">Privacy Policy</span>.
+                I accept the <span className="text-emerald-600 font-bold">Network Terms</span> and <span className="text-emerald-600 font-bold">Data Policy</span>.
               </Label>
             </div>
 
@@ -330,7 +340,7 @@ export default function RegisterPage() {
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <>
-                  Create Account
+                  {isEmailAdmin ? "Initialize Admin" : "Create Account"}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </>
               )}
