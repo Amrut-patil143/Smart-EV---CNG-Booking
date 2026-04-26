@@ -4,6 +4,7 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { 
   Table, 
   TableBody, 
@@ -21,8 +22,13 @@ import {
   MoreHorizontal,
   Loader2,
   AlertCircle,
-  ShieldCheck,
-  Building2
+  Plus,
+  Search,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Edit2
 } from 'lucide-react'
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
 import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
@@ -34,6 +40,7 @@ export default function AdminStationsApprovalPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const stationsQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -50,23 +57,7 @@ export default function AdminStationsApprovalPage() {
         approvalStatus: 'approved',
         updatedAt: serverTimestamp()
       });
-      toast({ title: "Node Authorized", description: "The station is now propagating to the live grid." });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Action Inhibited", description: "Authorization protocol failed." });
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleReject = async (id: string) => {
-    if (!db) return;
-    setProcessingId(id);
-    try {
-      await updateDoc(doc(db, 'stations', id), {
-        approvalStatus: 'rejected',
-        updatedAt: serverTimestamp()
-      });
-      toast({ title: "Node Decommissioned", description: "Entry request has been rejected." });
+      toast({ title: "Station Authorized", description: "The node is now live on the grid." });
     } catch (e) {
       toast({ variant: "destructive", title: "Action Failed" });
     } finally {
@@ -75,118 +66,105 @@ export default function AdminStationsApprovalPage() {
   };
 
   return (
-    <div className="space-y-12 animate-in fade-in slide-in-from-bottom-5 duration-1000">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-3">
-             <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-600">
-               <Building2 className="h-5 w-5" />
-             </div>
-             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-600">Infrastructure Nexus</span>
-          </div>
-          <h1 className="text-5xl font-bold font-headline text-slate-900 tracking-tighter">Node Registry</h1>
-          <p className="text-slate-500 mt-2 text-xl font-medium">Verify and authorize fueling nodes for network entry.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Stations</h1>
+          <p className="text-slate-500 text-sm">Manage all EV & CNG stations</p>
         </div>
-        <div className="flex gap-3">
-           <Badge className="bg-slate-100 text-slate-500 border-none px-5 py-2 font-black text-[10px] uppercase tracking-widest rounded-2xl h-12 flex items-center">
-             Total Nodes: {stations?.length || 0}
-           </Badge>
-        </div>
+        <Button className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-6 font-bold shadow-lg shadow-blue-500/20">
+          <Plus className="mr-2 h-4 w-4" /> Add Station
+        </Button>
       </div>
 
-      <Card className="border-none shadow-sm rounded-[3rem] bg-white overflow-hidden">
+      <Card className="border-none shadow-sm rounded-xl overflow-hidden bg-white">
+        <div className="p-4 border-b flex flex-col md:flex-row gap-4 items-center justify-between">
+           <div className="relative flex-1 max-w-md">
+             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+             <Input 
+               placeholder="Search station by name or location..." 
+               className="pl-9 h-10 rounded-lg border-slate-200 bg-slate-50/50"
+               value={searchTerm}
+               onChange={(e) => setSearchTerm(e.target.value)}
+             />
+           </div>
+           <div className="flex items-center gap-2">
+             <Button variant="outline" size="sm" className="h-10 rounded-lg text-slate-500 px-4">
+               All Types <Filter className="ml-2 h-3.5 w-3.5" />
+             </Button>
+             <Button variant="outline" size="sm" className="h-10 rounded-lg text-slate-500 px-4">
+               All Status <Filter className="ml-2 h-3.5 w-3.5" />
+             </Button>
+             <Button variant="outline" size="icon" className="h-10 w-10 rounded-lg text-slate-500">
+               <Filter className="h-4 w-4" />
+             </Button>
+           </div>
+        </div>
+
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="p-32 flex flex-col items-center justify-center gap-4">
-              <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
-              <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Querying Registry Cluster...</p>
-            </div>
-          ) : stations?.length === 0 ? (
-            <div className="p-32 text-center">
-               <div className="h-20 w-20 bg-slate-50 rounded-[2rem] flex items-center justify-center mx-auto mb-6 shadow-inner">
-                  <AlertCircle className="h-10 w-10 text-slate-200" />
-               </div>
-               <p className="text-slate-400 font-black uppercase tracking-widest text-xs">No entries in registry cluster</p>
+            <div className="p-20 flex flex-col items-center justify-center gap-4">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+              <p className="text-xs font-bold text-slate-400">Loading node registry...</p>
             </div>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-transparent border-none bg-slate-50/50">
-                  <TableHead className="px-12 py-8 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Node Identity</TableHead>
-                  <TableHead className="py-8 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Resource Pattern</TableHead>
-                  <TableHead className="py-8 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Yield Configuration</TableHead>
-                  <TableHead className="py-8 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Security State</TableHead>
-                  <TableHead className="px-12 py-8 text-right text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Executive Action</TableHead>
+                <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                  <TableHead className="px-6 py-4 text-[10px] font-black uppercase text-slate-400">Station</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Type</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Owner</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Location</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Units</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Price</TableHead>
+                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Status</TableHead>
+                  <TableHead className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stations?.map((station) => (
-                  <TableRow key={station.id} className="group hover:bg-slate-50/30 transition-all border-slate-50">
-                    <TableCell className="px-12 py-8">
-                      <div className="flex items-center gap-6">
-                        <div className="h-20 w-20 rounded-[1.75rem] bg-slate-100 overflow-hidden shadow-xl ring-4 ring-white group-hover:scale-105 transition-transform duration-500">
-                          <img 
-                            src={station.imageUrl || `https://picsum.photos/seed/${station.id}/200/200`} 
-                            className="object-cover w-full h-full" 
-                            alt={station.name} 
-                          />
+                {stations?.filter(s => s.name.toLowerCase().includes(searchTerm.toLowerCase())).map((station) => (
+                  <TableRow key={station.id} className="hover:bg-slate-50 transition-colors border-slate-50">
+                    <TableCell className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-slate-100 overflow-hidden shadow-sm">
+                          <img src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} className="object-cover w-full h-full" alt="" />
                         </div>
-                        <div className="space-y-1">
-                          <p className="font-black text-xl text-slate-900 tracking-tight leading-tight">{station.name}</p>
-                          <p className="text-xs text-slate-400 font-bold flex items-center gap-1.5 uppercase tracking-tighter">
-                            <MapPin className="h-3 w-3 text-emerald-500" /> {station.address}
-                          </p>
-                        </div>
+                        <span className="font-bold text-slate-900 text-xs">{station.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="py-8">
-                      <div className="inline-flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm">
-                        {station.type === 'EV' ? <Zap className="h-5 w-5 text-emerald-500" /> : <FuelIcon className="h-5 w-5 text-orange-500" />}
-                        <span className="font-black text-slate-700 text-xs tracking-widest">{station.type} UNIT</span>
-                      </div>
+                    <TableCell className="py-4">
+                      <Badge variant="outline" className="rounded-md border-slate-100 text-[10px] font-bold text-slate-500 uppercase px-2 py-0.5">
+                        {station.type}
+                      </Badge>
                     </TableCell>
-                    <TableCell className="py-8">
-                      <div className="space-y-1.5">
-                        <p className="text-lg font-black text-slate-900 tracking-tighter">{station.totalPoints} Nodes</p>
-                        <div className="flex items-center gap-1.5">
-                           <Badge variant="outline" className="text-emerald-600 border-emerald-100 bg-emerald-50/50 font-black text-[9px] uppercase tracking-widest py-0.5">₹{station.pricePerUnit} FEE</Badge>
-                        </div>
-                      </div>
+                    <TableCell className="py-4">
+                      <span className="text-xs font-medium text-slate-600">Owner ID: {station.ownerId.substring(0, 8)}</span>
                     </TableCell>
-                    <TableCell className="py-8">
+                    <TableCell className="py-4">
+                      <span className="text-xs text-slate-500 truncate max-w-[150px] inline-block">{station.address}</span>
+                    </TableCell>
+                    <TableCell className="py-4">
+                      <span className="text-xs font-bold text-slate-900">{station.totalPoints}</span>
+                    </TableCell>
+                    <TableCell className="py-4">
+                      <span className="text-xs font-black text-blue-600">₹{station.pricePerUnit}</span>
+                    </TableCell>
+                    <TableCell className="py-4">
                       <Badge className={cn(
-                        "rounded-xl px-4 py-2 font-black text-[10px] uppercase tracking-[0.15em] border-none shadow-sm",
-                        station.approvalStatus === 'approved' ? "bg-emerald-500 text-white" :
-                        station.approvalStatus === 'rejected' ? "bg-red-500 text-white" :
-                        "bg-amber-100 text-amber-700"
+                        "rounded-md border-none text-[9px] font-black uppercase px-2 py-0.5",
+                        station.approvalStatus === 'approved' ? "bg-emerald-100 text-emerald-600" :
+                        station.approvalStatus === 'rejected' ? "bg-red-100 text-red-600" :
+                        "bg-orange-100 text-orange-600"
                       )}>
                         {station.approvalStatus}
                       </Badge>
                     </TableCell>
-                    <TableCell className="px-12 py-8 text-right">
-                      {station.approvalStatus === 'pending' ? (
-                        <div className="flex justify-end gap-3">
-                          <Button 
-                            className="h-12 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-emerald-500/20"
-                            onClick={() => handleApprove(station.id)}
-                            disabled={!!processingId}
-                          >
-                            {processingId === station.id ? <Loader2 className="animate-spin h-4 w-4" /> : <><CheckCircle2 className="mr-2 h-4 w-4" /> Authorize</>}
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            className="h-12 px-6 rounded-2xl text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-[10px]"
-                            onClick={() => handleReject(station.id)}
-                            disabled={!!processingId}
-                          >
-                            <XCircle className="mr-2 h-4 w-4" /> Reject
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl text-slate-300 hover:text-slate-900 hover:bg-slate-100 transition-all">
-                          <MoreHorizontal className="h-6 w-6" />
-                        </Button>
-                      )}
+                    <TableCell className="px-6 py-4 text-right">
+                       <div className="flex justify-end gap-1.5">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"><Eye className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all"><Edit2 className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all"><XCircle className="h-4 w-4" /></Button>
+                       </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -194,6 +172,14 @@ export default function AdminStationsApprovalPage() {
             </Table>
           )}
         </CardContent>
+        <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
+           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing 1 to {stations?.length || 0} of {stations?.length || 0} stations</p>
+           <div className="flex items-center gap-1.5">
+             <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><ChevronLeft className="h-4 w-4" /></Button>
+             <Button size="icon" className="h-8 w-8 rounded-lg bg-blue-600 text-white shadow-md text-xs font-bold">1</Button>
+             <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><ChevronRight className="h-4 w-4" /></Button>
+           </div>
+        </div>
       </Card>
     </div>
   )

@@ -4,18 +4,21 @@
 import { 
   LayoutDashboard, 
   Users, 
+  Building2, 
+  MapPin, 
+  Ticket, 
   Activity, 
-  ShieldAlert, 
+  CreditCard, 
+  DollarSign, 
+  FileBarChart, 
+  Bell, 
   Settings, 
+  Database,
   LogOut,
   Zap,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
-  ClipboardCheck,
-  Menu,
-  ShieldCheck,
-  Database
+  Menu
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -50,29 +53,34 @@ export function AdminSidebar() {
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, href: '/admin/dashboard' },
-    { name: 'Identity Grid', icon: Users, href: '/admin/users' },
-    { name: 'Node Registry', icon: ClipboardCheck, href: '/admin/stations' },
-    { name: 'Ledger Audit', icon: CreditCard, href: '/admin/transactions' },
-    { name: 'Core Integrity', icon: Activity, href: '/admin/health' },
-    { name: 'Security Protocol', icon: ShieldAlert, href: '/admin/security' },
-    { name: 'Terminal Config', icon: Settings, href: '/admin/settings' },
+    { name: 'Users', icon: Users, href: '/admin/users' },
+    { name: 'Station Owners', icon: Building2, href: '/admin/station-owners' },
+    { name: 'Stations', icon: MapPin, href: '/admin/stations' },
+    { name: 'Bookings', icon: Ticket, href: '/admin/bookings' },
+    { name: 'Sessions', icon: Activity, href: '/admin/sessions' },
+    { name: 'Payments', icon: CreditCard, href: '/admin/payments' },
+    { name: 'Earnings', icon: DollarSign, href: '/admin/earnings' },
+    { name: 'Reports', icon: FileBarChart, href: '/admin/reports' },
+    { name: 'Notifications', icon: Bell, href: '/admin/notifications' },
+    { name: 'Settings', icon: Settings, href: '/admin/settings' },
+    { name: 'System Logs', icon: Database, href: '/admin/logs' },
   ];
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#020617] text-slate-200">
-      <div className="p-10 flex items-center justify-between">
-        <Link href="/admin/dashboard" className="flex items-center gap-3 font-headline text-2xl font-black text-white tracking-tighter">
-          <div className="bg-emerald-500 p-2 rounded-xl shadow-xl shadow-emerald-500/20">
-             <Zap className="h-6 w-6 text-white fill-white" />
+    <div className="flex flex-col h-full bg-[#0F172A] text-slate-300">
+      <div className="p-6 flex items-center gap-3">
+        <div className="bg-emerald-500 p-1.5 rounded-lg shadow-lg">
+           <Zap className="h-6 w-6 text-white fill-white" />
+        </div>
+        {!isCollapsed && (
+          <div className="flex flex-col">
+            <span className="font-headline text-lg font-bold text-white tracking-tight leading-none">EcoCharge</span>
+            <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">Admin Panel</span>
           </div>
-          {(!isCollapsed || pathname.includes('mobile')) && <span>Nexus<span className="text-emerald-400">Admin</span></span>}
-        </Link>
+        )}
       </div>
 
-      <nav className="flex-1 px-6 space-y-2 py-4 overflow-y-auto">
-        <div className={cn("mb-6 ml-2", isCollapsed ? "hidden" : "block")}>
-          <p className="text-[10px] font-black text-slate-600 uppercase tracking-[0.3em]">System Control</p>
-        </div>
+      <nav className="flex-1 px-4 space-y-1 py-4 overflow-y-auto hide-scrollbar">
         {menuItems.map((item) => {
           const isActive = pathname === item.href;
           return (
@@ -80,49 +88,29 @@ export function AdminSidebar() {
               key={item.name} 
               href={item.href}
               className={cn(
-                "flex items-center gap-4 px-5 py-4 rounded-2xl transition-all group relative overflow-hidden",
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all group",
                 isActive 
-                  ? "bg-emerald-600 text-white shadow-2xl shadow-emerald-600/30" 
-                  : "hover:bg-white/5 text-slate-500 hover:text-white"
+                  ? "bg-blue-600 text-white shadow-lg" 
+                  : "hover:bg-white/5 text-slate-400 hover:text-white"
               )}
             >
-              <item.icon className={cn("h-5 w-5 transition-transform duration-300", isActive ? "text-white" : "text-slate-600 group-hover:text-emerald-400 group-hover:scale-110")} />
-              {(!isCollapsed || pathname.includes('mobile')) && <span className="font-bold text-[13px] tracking-wide uppercase whitespace-nowrap">{item.name}</span>}
-              {isActive && (
-                <div className="absolute left-0 top-0 h-full w-1.5 bg-white/20" />
-              )}
+              <item.icon className={cn("h-4.5 w-4.5", isActive ? "text-white" : "text-slate-500 group-hover:text-blue-400")} />
+              {!isCollapsed && <span className="text-sm font-medium">{item.name}</span>}
             </Link>
           )
         })}
       </nav>
 
-      <div className="p-8 border-t border-white/5 bg-white/[0.02]">
-        <div className={cn("mb-8", isCollapsed ? "hidden" : "block")}>
-          <div className="bg-slate-900/50 p-5 rounded-[2rem] border border-white/5 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/5 rounded-full -mr-10 -mt-10 blur-xl" />
-            <div className="flex items-center gap-4 relative z-10">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-500 flex items-center justify-center font-black text-white text-lg shadow-xl shadow-emerald-500/20">
-                {user?.displayName?.charAt(0) || "A"}
-              </div>
-              <div className="overflow-hidden">
-                <p className="text-sm font-black text-white truncate">{user?.displayName || "System Root"}</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                   <ShieldCheck className="h-3 w-3 text-emerald-400" />
-                   <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">Root Authority</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="p-4 border-t border-white/5">
         <button 
           onClick={handleLogout}
           className={cn(
-            "flex items-center gap-4 px-5 py-4 w-full rounded-2xl text-slate-600 hover:bg-red-500/10 hover:text-red-400 transition-all font-black uppercase tracking-widest text-[11px]",
+            "flex items-center gap-3 px-3 py-3 w-full rounded-lg text-slate-500 hover:bg-red-500/10 hover:text-red-400 transition-all font-bold text-sm",
             isCollapsed ? "justify-center" : ""
           )}
         >
           <LogOut className="h-5 w-5" />
-          {!isCollapsed && <span>Terminate Session</span>}
+          {!isCollapsed && <span>Logout</span>}
         </button>
       </div>
     </div>
@@ -130,116 +118,37 @@ export function AdminSidebar() {
 
   return (
     <>
-      {/* Mobile Nav */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-20 bg-white border-b z-40 px-6 flex items-center justify-between gap-4 shadow-sm">
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b z-40 px-4 flex items-center justify-between shadow-sm">
         <Sheet>
           <SheetTrigger asChild>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="rounded-2xl hover:bg-slate-50 h-12 w-12 border border-slate-100"
-              suppressHydrationWarning
-            >
-              <Menu className="h-6 w-6 text-slate-900" />
+            <Button variant="ghost" size="icon" className="rounded-xl">
+              <Menu className="h-6 w-6" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-80 border-r-slate-900">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Administrative Terminal</SheetTitle>
-              <SheetDescription>Global command nexus for ChargeConnect</SheetDescription>
-            </SheetHeader>
+          <SheetContent side="left" className="p-0 w-72">
             <SidebarContent />
           </SheetContent>
         </Sheet>
-        
-        <Link href="/admin/dashboard" className="flex items-center gap-2.5 font-headline text-2xl font-black text-slate-900 flex-1 justify-center tracking-tighter">
-          <Zap className="h-6 w-6 text-emerald-500 fill-emerald-500" />
-          <span>Nexus<span className="text-emerald-500">Admin</span></span>
-        </Link>
-
-        <Avatar className="h-11 w-11 border-2 border-white shadow-xl rounded-2xl ring-1 ring-slate-100">
-          <AvatarImage src={user?.photoURL || ""} className="rounded-2xl" />
-          <AvatarFallback className="bg-emerald-500 text-white font-black text-sm rounded-2xl">
-            {mounted ? (user?.displayName?.charAt(0) || "A") : "..."}
-          </AvatarFallback>
+        <span className="font-headline font-bold">Admin Panel</span>
+        <Avatar className="h-8 w-8">
+          <AvatarImage src={user?.photoURL || ""} />
+          <AvatarFallback>{mounted ? user?.displayName?.charAt(0) : "A"}</AvatarFallback>
         </Avatar>
       </div>
 
-      {/* Desktop Sidebar */}
       <aside className={cn(
-        "hidden lg:flex h-screen sticky top-0 bg-[#020617] text-slate-200 transition-all duration-500 flex flex-col z-40 shadow-[32px_0_64px_-12px_rgba(0,0,0,0.5)] border-r border-white/5",
-        isCollapsed ? "w-24" : "w-80"
+        "hidden lg:flex h-screen sticky top-0 bg-[#0F172A] transition-all duration-300 flex-col z-40 shadow-2xl",
+        isCollapsed ? "w-20" : "w-64"
       )}>
-        <div className="p-10 flex items-center justify-between">
-          {!isCollapsed && (
-            <Link href="/admin/dashboard" className="flex items-center gap-3 font-headline text-2xl font-black text-white tracking-tighter">
-              <div className="bg-emerald-500 p-2 rounded-xl shadow-xl shadow-emerald-500/20">
-                <Zap className="h-6 w-6 text-white fill-white" />
-              </div>
-              <span>Nexus<span className="text-emerald-400">Admin</span></span>
-            </Link>
-          )}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-10 w-10 text-slate-600 hover:text-white hover:bg-white/5 rounded-xl border border-white/5"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            suppressHydrationWarning
-          >
-            {isCollapsed ? <ChevronRight /> : <ChevronLeft />}
-          </Button>
-        </div>
-
-        <nav className="flex-1 px-6 space-y-2 py-4 overflow-y-auto">
-          {menuItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link 
-                key={item.name} 
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-4 px-5 py-4 rounded-2xl transition-all group relative overflow-hidden",
-                  isActive 
-                    ? "bg-emerald-600 text-white shadow-2xl shadow-emerald-600/30" 
-                    : "hover:bg-white/5 text-slate-500 hover:text-white"
-                )}
-              >
-                <item.icon className={cn("h-5 w-5 transition-transform duration-300", isActive ? "text-white" : "text-slate-600 group-hover:text-emerald-400 group-hover:scale-110")} />
-                {!isCollapsed && <span className="font-bold text-[13px] tracking-wide uppercase whitespace-nowrap">{item.name}</span>}
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="p-8 border-t border-white/5 bg-white/[0.02]">
-          <div className={cn("mb-8", isCollapsed ? "hidden" : "block")}>
-            <div className="bg-slate-900/50 p-5 rounded-[2.5rem] border border-white/5 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/5 rounded-full -mr-10 -mt-10 blur-xl" />
-              <div className="flex items-center gap-4 relative z-10">
-                <div className="h-12 w-12 rounded-2xl bg-emerald-500 flex items-center justify-center font-black text-white text-lg shadow-xl shadow-emerald-500/20">
-                  {user?.displayName?.charAt(0) || "A"}
-                </div>
-                <div className="overflow-hidden">
-                  <p className="text-sm font-black text-white truncate">{user?.displayName || "System Root"}</p>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                     <ShieldCheck className="h-3 w-3 text-emerald-400" />
-                     <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">Root Authority</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <button 
-            onClick={handleLogout}
-            className={cn(
-              "flex items-center gap-4 px-5 py-4 w-full rounded-2xl text-slate-600 hover:bg-red-500/10 hover:text-red-400 transition-all font-black uppercase tracking-widest text-[11px]",
-              isCollapsed ? "justify-center" : ""
-            )}
-          >
-            <LogOut className="h-5 w-5" />
-            {!isCollapsed && <span>Terminate Session</span>}
-          </button>
-        </div>
+        <SidebarContent />
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="absolute -right-3 top-20 h-6 w-6 rounded-full border bg-white shadow-sm z-50 text-slate-400"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+        >
+          {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+        </Button>
       </aside>
     </>
   )
