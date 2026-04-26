@@ -70,18 +70,24 @@ export default function AdminDashboardPage() {
     setMounted(true);
   }, []);
 
-  const statsQuery = useMemoFirebase(() => {
+  const usersQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return {
-      users: collection(db, 'users'),
-      stations: collection(db, 'stations'),
-      bookings: collection(db, 'bookings'),
-    }
+    return collection(db, 'users');
   }, [db]);
 
-  const { data: users } = useCollection(statsQuery?.users);
-  const { data: stations } = useCollection(statsQuery?.stations);
-  const { data: bookings } = useCollection(statsQuery?.bookings);
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'stations');
+  }, [db]);
+
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, 'bookings');
+  }, [db]);
+
+  const { data: users } = useCollection(usersQuery);
+  const { data: stations } = useCollection(stationsQuery);
+  const { data: bookings } = useCollection(bookingsQuery);
 
   const stats = [
     { title: "Total Users", value: users?.length || "1,245", sub: "+12.5% from last week", icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
