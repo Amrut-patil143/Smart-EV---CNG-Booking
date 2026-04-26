@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -93,7 +92,6 @@ export default function AdminUsersPage() {
                   <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Email</TableHead>
                   <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Phone</TableHead>
                   <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Role</TableHead>
-                  <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Bookings</TableHead>
                   <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Status</TableHead>
                   <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Joined On</TableHead>
                   <TableHead className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400">Actions</TableHead>
@@ -128,9 +126,6 @@ export default function AdminUsersPage() {
                       )}>
                         {user.role?.replace('_', ' ')}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <span className="text-xs font-bold text-slate-900">12</span>
                     </TableCell>
                     <TableCell className="py-4">
                       <Badge className="bg-emerald-100 text-emerald-600 border-none text-[9px] font-black uppercase px-2 py-0.5 rounded-md">Active</Badge>
