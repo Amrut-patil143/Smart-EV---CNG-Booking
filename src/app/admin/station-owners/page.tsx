@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -17,7 +16,6 @@ import {
   Search, 
   Filter, 
   Loader2, 
-  Plus,
   Eye,
   Edit2,
   Trash2,
@@ -29,28 +27,32 @@ import {
   ShieldCheck
 } from 'lucide-react'
 import { useState } from 'react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, orderBy } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function AdminStationOwnersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const db = useFirestore();
+  const { user: currentUser } = useUser();
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !currentUser) return null;
     return query(collection(db, 'users'), orderBy('createdAt', 'desc'));
-  }, [db]);
+  }, [db, currentUser]);
 
   const { data: users, isLoading } = useCollection(usersQuery);
 
-  const owners = users?.filter(u => 
-    u.role === 'station_owner' && (
-      u.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      u.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  );
+  const owners = users?.filter(u => {
+    const isOwner = u.role === 'station_owner';
+    const s = searchTerm.toLowerCase();
+    const matches = (
+      (u.firstName || '').toLowerCase().includes(s) || 
+      (u.lastName || '').toLowerCase().includes(s) ||
+      (u.email || '').toLowerCase().includes(s)
+    );
+    return isOwner && matches;
+  });
 
   return (
     <div className="space-y-6">
@@ -62,9 +64,6 @@ export default function AdminStationOwnersPage() {
         <div className="flex gap-2">
           <Button variant="outline" className="rounded-lg h-10 px-4 font-bold border-slate-200">
             Export Partners
-          </Button>
-          <Button className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-6 font-bold shadow-lg shadow-blue-500/20">
-            <Plus className="mr-2 h-4 w-4" /> Add Partner
           </Button>
         </div>
       </div>
@@ -100,11 +99,11 @@ export default function AdminStationOwnersPage() {
           <CardContent className="p-6">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-purple-100 rounded-xl text-purple-600">
-                <Plus className="h-6 w-6" />
+                <ShieldCheck className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">New Requests</p>
-                <h3 className="text-2xl font-black text-slate-900">0</h3>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Verified Nodes</p>
+                <h3 className="text-2xl font-black text-slate-900">Active</h3>
               </div>
             </div>
           </CardContent>
@@ -161,7 +160,7 @@ export default function AdminStationOwnersPage() {
                     <TableCell className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="h-9 w-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-blue-600 text-xs uppercase shadow-sm">
-                          {owner.firstName?.charAt(0) || owner.email?.charAt(0)}
+                          {owner.firstName?.charAt(0) || owner.email?.charAt(0) || '?'}
                         </div>
                         <div>
                           <p className="font-bold text-slate-900 text-xs">{owner.firstName} {owner.lastName}</p>
@@ -172,7 +171,7 @@ export default function AdminStationOwnersPage() {
                     <TableCell className="py-4">
                       <div className="space-y-1">
                         <p className="text-[11px] text-slate-600 flex items-center gap-1.5 font-medium">
-                          <Mail className="h-3 w-3 text-slate-400" /> {owner.email}
+                          <Mail className="h-3 w-3 text-slate-400" /> {owner.email || 'N/A'}
                         </p>
                         <p className="text-[11px] text-slate-600 flex items-center gap-1.5 font-medium">
                           <Phone className="h-3 w-3 text-slate-400" /> {owner.phoneNumber || '—'}
@@ -188,7 +187,7 @@ export default function AdminStationOwnersPage() {
                       <Badge className="bg-emerald-100 text-emerald-600 border-none text-[9px] font-black uppercase px-2 py-0.5 rounded-md">Verified partner</Badge>
                     </TableCell>
                     <TableCell className="py-4">
-                       <span className="text-[10px] text-slate-400 font-bold">12 May 2024</span>
+                       <span className="text-[10px] text-slate-400 font-bold">{owner.createdAt ? new Date(owner.createdAt).toLocaleDateString() : '—'}</span>
                     </TableCell>
                     <TableCell className="px-6 py-4 text-right">
                        <div className="flex justify-end gap-1.5">

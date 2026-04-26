@@ -1,4 +1,3 @@
-
 "use client"
 
 import { AdminSidebar } from '@/components/layout/AdminSidebar'
@@ -38,6 +37,15 @@ export default function AdminLayout({
   }, [mounted, user, isUserLoading, router]);
 
   if (!mounted || isUserLoading || isAdminRoleLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
+  // Strict check: If no user is present, do not render children (wait for redirect)
+  if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />

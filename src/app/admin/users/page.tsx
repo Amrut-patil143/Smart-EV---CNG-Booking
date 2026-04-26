@@ -23,18 +23,19 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, orderBy } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function AdminUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const db = useFirestore();
+  const { user: currentUser } = useUser();
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !currentUser) return null;
     return query(collection(db, 'users'), orderBy('createdAt', 'desc'));
-  }, [db]);
+  }, [db, currentUser]);
 
   const { data: users, isLoading } = useCollection(usersQuery);
 
@@ -91,22 +92,25 @@ export default function AdminUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users?.filter(u => 
-                  u.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                  u.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                  u.email?.toLowerCase().includes(searchTerm.toLowerCase())
-                ).map((user) => (
+                {users?.filter(u => {
+                  const s = searchTerm.toLowerCase();
+                  return (
+                    (u.firstName || '').toLowerCase().includes(s) || 
+                    (u.lastName || '').toLowerCase().includes(s) ||
+                    (u.email || '').toLowerCase().includes(s)
+                  );
+                }).map((user) => (
                   <TableRow key={user.id} className="hover:bg-slate-50 transition-colors border-slate-50">
                     <TableCell className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="h-8 w-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-blue-600 text-[10px] uppercase">
-                          {user.firstName?.charAt(0) || user.email?.charAt(0)}
+                          {user.firstName?.charAt(0) || user.email?.charAt(0) || '?'}
                         </div>
                         <span className="font-bold text-slate-900 text-xs truncate max-w-[120px]">{user.firstName} {user.lastName}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-4">
-                      <span className="text-[11px] text-slate-500">{user.email}</span>
+                      <span className="text-[11px] text-slate-500">{user.email || 'N/A'}</span>
                     </TableCell>
                     <TableCell className="py-4">
                       <span className="text-[11px] text-slate-500">{user.phoneNumber || '—'}</span>
@@ -117,7 +121,7 @@ export default function AdminUsersPage() {
                         user.role === 'admin' ? "bg-purple-50 text-purple-600" :
                         user.role === 'station_owner' ? "bg-blue-50 text-blue-600" : "bg-slate-50 text-slate-500"
                       )}>
-                        {user.role?.replace('_', ' ')}
+                        {user.role?.replace('_', ' ') || 'user'}
                       </Badge>
                     </TableCell>
                     <TableCell className="py-4">
@@ -125,7 +129,7 @@ export default function AdminUsersPage() {
                     </TableCell>
                     <TableCell className="py-4">
                        <span className="text-[10px] text-slate-400 font-bold">
-                         {user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : '12 May 2024'}
+                         {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}
                        </span>
                     </TableCell>
                     <TableCell className="px-6 py-4 text-right">
@@ -142,7 +146,7 @@ export default function AdminUsersPage() {
           )}
         </CardContent>
         <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
-           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing 1 to {users?.length || 0} of {users?.length || 0} users</p>
+           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing {users?.length || 0} users</p>
            <div className="flex items-center gap-1.5">
              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><ChevronLeft className="h-4 w-4" /></Button>
              <Button size="icon" className="h-8 w-8 rounded-lg bg-blue-600 text-white shadow-md text-xs font-bold">1</Button>

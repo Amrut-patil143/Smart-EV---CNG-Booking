@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -24,7 +23,7 @@ import {
   Eye,
   Edit2
 } from 'lucide-react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 import { useState } from 'react'
@@ -32,14 +31,15 @@ import { cn } from '@/lib/utils'
 
 export default function AdminStationsApprovalPage() {
   const db = useFirestore();
+  const { user: currentUser } = useUser();
   const { toast } = useToast();
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   const stationsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !currentUser) return null;
     return collection(db, 'stations');
-  }, [db]);
+  }, [db, currentUser]);
 
   const { data: stations, isLoading } = useCollection(stationsQuery);
 
@@ -60,8 +60,9 @@ export default function AdminStationsApprovalPage() {
   };
 
   const filteredStations = stations?.filter(s => {
-    const nameMatch = (s.name || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const addressMatch = (s.address || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const sTerm = searchTerm.toLowerCase();
+    const nameMatch = (s.name || '').toLowerCase().includes(sTerm);
+    const addressMatch = (s.address || '').toLowerCase().includes(sTerm);
     return nameMatch || addressMatch;
   });
 
@@ -170,7 +171,7 @@ export default function AdminStationsApprovalPage() {
           )}
         </CardContent>
         <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
-           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing {filteredStations?.length || 0} of {stations?.length || 0} stations</p>
+           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing {filteredStations?.length || 0} stations</p>
            <div className="flex items-center gap-1.5">
              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><ChevronLeft className="h-4 w-4" /></Button>
              <Button size="icon" className="h-8 w-8 rounded-lg bg-blue-600 text-white shadow-md text-xs font-bold">1</Button>

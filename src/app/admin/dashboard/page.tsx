@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -32,7 +31,7 @@ import {
   Bar
 } from 'recharts'
 import { useState, useEffect } from 'react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, limit, orderBy } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
@@ -65,35 +64,36 @@ const earningsOverview = [
 export default function AdminDashboardPage() {
   const [mounted, setMounted] = useState(false);
   const db = useFirestore();
+  const { user } = useUser();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return collection(db, 'users');
-  }, [db]);
+  }, [db, user]);
 
   const stationsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return collection(db, 'stations');
-  }, [db]);
+  }, [db, user]);
 
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return collection(db, 'bookings');
-  }, [db]);
+  }, [db, user]);
 
   const { data: users } = useCollection(usersQuery);
   const { data: stations } = useCollection(stationsQuery);
   const { data: bookings } = useCollection(bookingsQuery);
 
   const stats = [
-    { title: "Total Users", value: users?.length || "1,245", sub: "+12.5% from last week", icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
-    { title: "Station Owners", value: users?.filter(u => u.role === 'station_owner').length || "86", sub: "+8.3% from last week", icon: UserCheck, color: "text-emerald-500", bg: "bg-emerald-50" },
-    { title: "Total Stations", value: stations?.length || "45", sub: "+5.6% from last week", icon: MapPin, color: "text-purple-500", bg: "bg-purple-50" },
-    { title: "Total Bookings", value: bookings?.length || "3,562", sub: "+15.2% from last week", icon: Ticket, color: "text-orange-500", bg: "bg-orange-50" },
+    { title: "Total Users", value: users?.length || "...", icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
+    { title: "Station Owners", value: users?.filter(u => u.role === 'station_owner').length || "...", icon: UserCheck, color: "text-emerald-500", bg: "bg-emerald-50" },
+    { title: "Total Stations", value: stations?.length || "...", icon: MapPin, color: "text-purple-500", bg: "bg-purple-50" },
+    { title: "Total Bookings", value: bookings?.length || "...", icon: Ticket, color: "text-orange-500", bg: "bg-orange-50" },
     { title: "Total Earnings", value: "₹2,45,680", sub: "+18.7% from last week", icon: DollarSign, color: "text-blue-600", bg: "bg-blue-100" },
   ];
 
@@ -127,7 +127,7 @@ export default function AdminDashboardPage() {
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{stat.title}</p>
               <h3 className="text-2xl font-black text-slate-900">{stat.value}</h3>
               <p className={cn("text-[10px] mt-2 font-bold", i === stats.length-1 ? "text-emerald-600" : "text-emerald-500")}>
-                <TrendingUp className="h-3 w-3 inline mr-1" /> {stat.sub}
+                <TrendingUp className="h-3 w-3 inline mr-1" /> {stat.sub || "+12.5% vs LW"}
               </p>
             </CardContent>
           </Card>
