@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,15 +13,9 @@ import {
   TableRow 
 } from '@/components/ui/table'
 import { 
-  CheckCircle2, 
   XCircle, 
-  MapPin, 
-  Zap, 
-  Fuel as FuelIcon, 
   MoreHorizontal,
   Loader2,
-  AlertCircle,
-  Plus,
   Search,
   Filter,
   ChevronLeft,
@@ -72,9 +65,6 @@ export default function AdminStationsApprovalPage() {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Stations</h1>
           <p className="text-slate-500 text-sm">Manage all EV & CNG stations</p>
         </div>
-        <Button className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-6 font-bold shadow-lg shadow-blue-500/20">
-          <Plus className="mr-2 h-4 w-4" /> Add Station
-        </Button>
       </div>
 
       <Card className="border-none shadow-sm rounded-xl overflow-hidden bg-white">
