@@ -14,7 +14,7 @@ service cloud.firestore {
     }
 
     function isAdminRole() {
-      // Re-ordered to check email first for faster evaluation and resilience
+      // Prioritize email check for root admin, then check registry for other admins
       return isSignedIn() && (
         request.auth.token.email == 'amrutvpatil2005@gmail.com' ||
         exists(/databases/$(database)/documents/user_roles_admins/$(request.auth.uid))
@@ -33,7 +33,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdminRole();
-      allow list: if isAdminRole(); // Restrict listing all users to admins for privacy
+      allow list: if isAdminRole(); 
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) && request.resource.data.id == userId;
       allow delete: if isAdminRole();
@@ -89,11 +89,13 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
-      // Explicitly separate list and get for administrative transparency
-      allow list: if isAdminRole() || (isSignedIn() && (
+      // Split list access to ensure Admins can query the entire collection 
+      // without needing user-specific filters
+      allow list: if isAdminRole();
+      allow list: if isSignedIn() && (
         resource.data.userId == request.auth.uid || 
         resource.data.ownerId == request.auth.uid
-      ));
+      );
 
       allow get: if isAdminRole() || (isSignedIn() && (
         resource.data.userId == request.auth.uid || 
