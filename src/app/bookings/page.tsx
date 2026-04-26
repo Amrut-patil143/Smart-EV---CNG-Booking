@@ -6,15 +6,20 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2 } from 'lucide-react'
+import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2, RefreshCcw } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, doc } from 'firebase/firestore'
+import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { useDoc } from '@/firebase'
+import { useToast } from '@/hooks/use-toast'
+import Link from 'next/link'
+import { errorEmitter } from '@/firebase/error-emitter'
+import { FirestorePermissionError } from '@/firebase/errors'
 
 function BookingCard({ booking }: { booking: any }) {
   const db = useFirestore();
+  const { toast } = useToast();
   const stationRef = useMemoFirebase(() => {
     if (!db) return null;
     return doc(db, 'stations', booking.stationId);
@@ -31,6 +36,32 @@ function BookingCard({ booking }: { booking: any }) {
       case 'Cancelled': return { color: 'bg-red-500 text-white', label: 'Cancelled' };
       default: return { color: 'bg-muted text-muted-foreground', label: status };
     }
+  };
+
+  const handleCancel = () => {
+    if (!db) return;
+    
+    const docRef = doc(db, 'bookings', booking.id);
+    const updateData = {
+      status: 'Cancelled',
+      updatedAt: serverTimestamp()
+    };
+
+    updateDoc(docRef, updateData)
+      .then(() => {
+        toast({
+          title: "Reservation Cancelled",
+          description: "Your energy window has been released back to the grid."
+        });
+      })
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   };
 
   const status = getStatusConfig(booking.status);
@@ -139,13 +170,25 @@ function BookingCard({ booking }: { booking: any }) {
                     </DialogContent>
                   </Dialog>
                 )}
+                {booking.status === 'Cancelled' && (
+                  <Button asChild className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-500/20">
+                    <Link href={`/stations/${booking.stationId}`}>
+                      <RefreshCcw className="mr-2 h-5 w-5" />
+                      Book Again
+                    </Link>
+                  </Button>
+                )}
               </div>
               <div className="flex gap-4">
                  <Button variant="ghost" className="text-slate-400 hover:text-slate-600 font-black uppercase tracking-widest text-[10px] h-12 px-6">
                    Get Help
                  </Button>
                  {booking.status === 'Upcoming' && (
-                   <Button variant="ghost" className="text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-[10px] h-12 px-6">
+                   <Button 
+                    variant="ghost" 
+                    className="text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-[10px] h-12 px-6"
+                    onClick={handleCancel}
+                   >
                      Cancel
                    </Button>
                  )}
@@ -219,7 +262,7 @@ export default function BookingsPage() {
                 <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Empty Energy Vault</h3>
                 <p className="text-slate-500 mt-2 mb-10 font-medium">No active bookings found. Ready to power up?</p>
                 <Button asChild size="lg" className="rounded-2xl h-16 px-12 font-black uppercase tracking-widest text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl shadow-emerald-500/20 transition-all hover:scale-105">
-                  <a href="/stations">Explore Network</a>
+                  <Link href="/stations">Explore Network</Link>
                 </Button>
               </div>
             ) : (
@@ -232,8 +275,4 @@ export default function BookingsPage() {
       </main>
     </div>
   )
-}
-
-function cn(...inputs: any[]) {
-  return inputs.filter(Boolean).join(' ');
 }
