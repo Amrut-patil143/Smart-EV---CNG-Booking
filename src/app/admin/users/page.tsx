@@ -15,16 +15,12 @@ import {
 import { 
   Search, 
   Filter, 
-  MoreHorizontal, 
   Loader2, 
-  Plus,
   Eye,
   Edit2,
   Trash2,
   ChevronLeft,
   ChevronRight,
-  Mail,
-  Phone
 } from 'lucide-react'
 import { useState } from 'react'
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
@@ -49,9 +45,6 @@ export default function AdminUsersPage() {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Users</h1>
           <p className="text-slate-500 text-sm">Manage all registered users</p>
         </div>
-        <Button className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-6 font-bold shadow-lg shadow-blue-500/20">
-          <Plus className="mr-2 h-4 w-4" /> Add User
-        </Button>
       </div>
 
       <Card className="border-none shadow-sm rounded-xl overflow-hidden bg-white">
@@ -131,7 +124,9 @@ export default function AdminUsersPage() {
                       <Badge className="bg-emerald-100 text-emerald-600 border-none text-[9px] font-black uppercase px-2 py-0.5 rounded-md">Active</Badge>
                     </TableCell>
                     <TableCell className="py-4">
-                       <span className="text-[10px] text-slate-400 font-bold">12 May 2024</span>
+                       <span className="text-[10px] text-slate-400 font-bold">
+                         {user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : '12 May 2024'}
+                       </span>
                     </TableCell>
                     <TableCell className="px-6 py-4 text-right">
                        <div className="flex justify-end gap-1.5">
