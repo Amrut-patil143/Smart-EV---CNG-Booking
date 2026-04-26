@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send, ShieldCheck } from 'lucide-react'
+import { Zap, ArrowRight, Loader2, Mail, Trash2, LogOut, Send, ShieldCheck, KeyRound } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, useFirestore, useUser } from '@/firebase'
-import { signInWithEmailAndPassword, sendEmailVerification, deleteUser, signOut } from 'firebase/auth'
+import { signInWithEmailAndPassword, sendEmailVerification, deleteUser, signOut, sendPasswordResetEmail } from 'firebase/auth'
 import { doc, getDoc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
@@ -27,6 +27,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [resending, setResending] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -88,9 +89,8 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error(error);
       let message = "Invalid email or password.";
+      if (error.code === 'auth/invalid-credential') message = "The security key or email provided is incorrect.";
       if (error.code === 'auth/user-not-found') message = "No account found with this identity.";
-      if (error.code === 'auth/wrong-password') message = "Incorrect security key.";
-      if (error.code === 'auth/invalid-credential') message = "The credentials provided are invalid.";
       
       toast({
         variant: "destructive",
@@ -115,6 +115,22 @@ export default function LoginPage() {
     }
   };
 
+  const handleResetPassword = async () => {
+    if (!email) {
+      toast({ variant: "destructive", title: "Email Required", description: "Enter your account email to receive a reset link." });
+      return;
+    }
+    setResetting(true);
+    try {
+      await sendPasswordResetEmail(auth!, email);
+      toast({ title: "Reset Link Sent", description: "Please check your inbox to update your security key." });
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to send reset email. Verify your address." });
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const handleResetRegistration = async () => {
     if (!user || !db || !auth) return;
     if (confirm("Permanently delete this unverified account and all associated data? This allows you to register again from scratch with the same email.")) {
@@ -134,7 +150,7 @@ export default function LoginPage() {
         router.push('/register');
       } catch (e: any) {
         console.error(e);
-        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Try signing out and logging back in first." });
+        toast({ variant: "destructive", title: "Error", description: "Failed to reset. Sign out and try logging in again first." });
       } finally {
         setDeleting(false);
       }
@@ -165,8 +181,8 @@ export default function LoginPage() {
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16" />
             {isAdminEmail ? <ShieldCheck className="h-16 w-16 mx-auto mb-6 text-emerald-400" /> : <Mail className="h-16 w-16 mx-auto mb-6 text-white" />}
             <h2 className="text-3xl font-bold font-headline tracking-tight">{isAdminEmail ? "Admin Verification" : "Verify Email"}</h2>
-            <p className="text-slate-400 text-sm mt-2 font-medium opacity-90">
-              Access is restricted until <br /><strong>{user.email}</strong> is verified.
+            <p className="text-slate-400 text-sm mt-2 font-medium opacity-90 leading-relaxed px-4">
+              Identity found but access is restricted until <br /><strong>{user.email}</strong> is verified.
             </p>
           </div>
           <CardContent className="p-10 space-y-6">
@@ -184,19 +200,22 @@ export default function LoginPage() {
                 <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest text-slate-300 bg-white px-4">OR</div>
               </div>
 
-              <Button 
-                variant="outline" 
-                onClick={handleResetRegistration} 
-                disabled={deleting}
-                className="w-full h-14 rounded-2xl border-red-100 text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-xs"
-              >
-                {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Clear & Register Again</>}
-              </Button>
+              <div className="space-y-2">
+                <p className="text-[10px] text-center font-black uppercase tracking-widest text-slate-400 mb-3">Incorrect details? Start fresh.</p>
+                <Button 
+                  variant="outline" 
+                  onClick={handleResetRegistration} 
+                  disabled={deleting}
+                  className="w-full h-14 rounded-2xl border-red-100 text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-xs"
+                >
+                  {deleting ? <Loader2 className="animate-spin" /> : <><Trash2 className="mr-2 h-4 w-4" /> Delete Account & Register Again</>}
+                </Button>
+              </div>
             </div>
           </CardContent>
           <CardFooter className="bg-slate-50/50 p-8 border-t border-slate-100 flex justify-center">
             <Button variant="ghost" onClick={handleSignOut} className="font-bold text-slate-400 hover:text-slate-600">
-              <LogOut className="mr-2 h-4 w-4" /> Switch Account
+              <LogOut className="mr-2 h-4 w-4" /> Switch Identity
             </Button>
           </CardFooter>
         </Card>
@@ -230,15 +249,15 @@ export default function LoginPage() {
             <CardTitle className="text-3xl font-bold font-headline tracking-tighter">
               Secure Access
             </CardTitle>
-            <CardDescription className="text-slate-500 font-medium">
-              Log in to your network dashboard.
+            <CardDescription className="text-slate-500 font-medium leading-relaxed">
+              Authenticate with your network credentials to access the terminal.
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="px-10 pb-8 space-y-6">
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2.5">
-              <Label htmlFor="email" className="font-bold text-xs uppercase tracking-widest text-slate-400">Identity Email</Label>
+              <Label htmlFor="email" className="font-bold text-xs uppercase tracking-widest text-slate-400 ml-1">Identity Email</Label>
               <Input 
                 id="email" 
                 type="email" 
@@ -251,17 +270,28 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2.5">
               <div className="flex justify-between items-center">
-                <Label htmlFor="password" className="font-bold text-xs uppercase tracking-widest text-slate-400">Security Key</Label>
-                <Button variant="link" type="button" className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700">Reset Key</Button>
+                <Label htmlFor="password" className="font-bold text-xs uppercase tracking-widest text-slate-400 ml-1">Security Key</Label>
+                <Button 
+                  variant="link" 
+                  type="button" 
+                  onClick={handleResetPassword}
+                  disabled={resetting}
+                  className="px-0 h-auto text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700"
+                >
+                  {resetting ? "Dispatching..." : "Reset Key"}
+                </Button>
               </div>
-              <Input 
-                id="password" 
-                type="password" 
-                required 
-                className="h-14 rounded-2xl border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-5"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input 
+                  id="password" 
+                  type="password" 
+                  required 
+                  className="h-14 rounded-2xl border-slate-200 bg-slate-50 focus:bg-white focus:ring-emerald-500/20 px-5 pr-12"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <KeyRound className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-300" />
+              </div>
             </div>
             <Button 
               className="w-full h-14 text-lg font-black shadow-2xl rounded-2xl mt-4 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30 text-white" 
@@ -281,7 +311,7 @@ export default function LoginPage() {
         </CardContent>
         <CardFooter className="bg-slate-50/50 p-10 flex flex-col space-y-4 border-t border-slate-100">
           <p className="text-center text-sm font-medium text-slate-500">
-            Need network access? <Link href="/register" className="text-emerald-600 font-bold hover:underline">Register account</Link>
+            Need network access? <Link href="/register" className="text-emerald-600 font-bold hover:underline">Register identity</Link>
           </p>
         </CardFooter>
       </Card>
