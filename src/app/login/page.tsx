@@ -46,7 +46,7 @@ export default function LoginPage() {
           else router.push('/');
         } else {
           // RESTORATION MODE: Account exists in Auth but not Firestore
-          const isSystemAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
+          const isSystemAdmin = user.email?.toLowerCase() === 'amrutvpatil2005@gmail.com';
           
           await setDoc(userDocRef, {
             id: user.uid,
@@ -157,7 +157,7 @@ export default function LoginPage() {
 
   // UNVERIFIED STATE HANDLER
   if (user && !user.emailVerified) {
-    const isAdminEmail = user.email?.toLowerCase() === 'admin@gmail.com';
+    const isAdminEmail = user.email?.toLowerCase() === 'amrutvpatil2005@gmail.com';
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4">
         <Card className="w-full max-w-md border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden">

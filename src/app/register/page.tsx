@@ -80,7 +80,7 @@ export default function RegisterPage() {
 
       await sendEmailVerification(user);
 
-      const isSystemAdmin = emailLower === 'admin@gmail.com';
+      const isSystemAdmin = emailLower === 'amrutvpatil2005@gmail.com';
 
       // 4. Create User Profile
       await setDoc(doc(db, 'users', user.uid), {
@@ -159,7 +159,7 @@ export default function RegisterPage() {
     );
   }
 
-  const isEmailAdmin = formData.email.toLowerCase() === 'admin@gmail.com';
+  const isEmailAdmin = formData.email.toLowerCase() === 'amrutvpatil2005@gmail.com';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-body">
