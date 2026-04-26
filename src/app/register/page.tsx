@@ -11,8 +11,8 @@ import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, useFirestore } from '@/firebase'
-import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth'
-import { doc, setDoc, serverTimestamp, getDocs, collection, query, where } from 'firebase/firestore'
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile, deleteUser } from 'firebase/auth'
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function RegisterPage() {
@@ -58,33 +58,25 @@ export default function RegisterPage() {
     }
     
     setLoading(true);
+    let createdUser = null;
+
     try {
       // 1. Create the user in Auth
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-      const user = userCredential.user;
+      createdUser = userCredential.user;
 
-      // 2. Check phone number uniqueness ONLY if provided (authenticated query)
-      if (formData.phoneNumber) {
-        const phoneQuery = query(collection(db, 'users'), where('phoneNumber', '==', formData.phoneNumber));
-        const phoneSnapshot = await getDocs(phoneQuery);
-        
-        if (!phoneSnapshot.empty) {
-          throw new Error('This phone number is already registered to another account.');
-        }
-      }
-
-      // 3. Update profile and send verification
-      await updateProfile(user, {
+      // 2. Update profile and send verification
+      await updateProfile(createdUser, {
         displayName: `${formData.firstName} ${formData.lastName}`,
       });
 
-      await sendEmailVerification(user);
+      await sendEmailVerification(createdUser);
 
       const isSystemAdmin = emailLower === 'amrutvpatil2005@gmail.com';
 
-      // 4. Create User Profile
-      await setDoc(doc(db, 'users', user.uid), {
-        id: user.uid,
+      // 3. Create User Profile
+      await setDoc(doc(db, 'users', createdUser.uid), {
+        id: createdUser.uid,
         email: formData.email,
         phoneNumber: formData.phoneNumber || null,
         firstName: formData.firstName,
@@ -94,20 +86,20 @@ export default function RegisterPage() {
         updatedAt: serverTimestamp(),
       });
 
-      // 5. Assign Role Document for Firestore Rules access
+      // 4. Assign Role Document for Firestore Rules access
       if (isSystemAdmin) {
-        await setDoc(doc(db, 'user_roles_admins', user.uid), {
-          uid: user.uid,
+        await setDoc(doc(db, 'user_roles_admins', createdUser.uid), {
+          uid: createdUser.uid,
           assignedAt: serverTimestamp(),
         });
       } else if (role === 'owner') {
-        await setDoc(doc(db, 'user_roles_station_owners', user.uid), {
-          uid: user.uid,
+        await setDoc(doc(db, 'user_roles_station_owners', createdUser.uid), {
+          uid: createdUser.uid,
           assignedAt: serverTimestamp(),
         });
       } else {
-        await setDoc(doc(db, 'user_roles_drivers', user.uid), {
-          uid: user.uid,
+        await setDoc(doc(db, 'user_roles_drivers', createdUser.uid), {
+          uid: createdUser.uid,
           assignedAt: serverTimestamp(),
         });
       }
@@ -120,6 +112,16 @@ export default function RegisterPage() {
 
     } catch (error: any) {
       console.error(error);
+      
+      // CLEANUP: If auth user was created but profile failed, delete user to allow retry
+      if (createdUser && error.code !== 'auth/email-already-in-use') {
+        try {
+          await deleteUser(createdUser);
+        } catch (cleanupError) {
+          console.error("Cleanup failed:", cleanupError);
+        }
+      }
+
       let errorMessage = error.message;
       let title = "Registration Failed";
 
@@ -263,7 +265,7 @@ export default function RegisterPage() {
                 />
               </div>
               <div className="space-y-2.5">
-                <Label htmlFor="lastName" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Last Name</Label>
+                <Label htmlFor="lastName" className="text-[10px) font-black uppercase tracking-widest text-slate-400 ml-1">Last Name</Label>
                 <Input 
                   id="lastName" 
                   placeholder="Doe" 
