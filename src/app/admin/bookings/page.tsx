@@ -59,10 +59,12 @@ export default function AdminBookingsAuditPage() {
 
   const filteredBookings = useMemo(() => {
     if (!allBookings) return [];
-    return allBookings.filter(b => 
-      b.uniqueBookingId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      b.userId.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    return allBookings.filter(b => {
+      const bId = b.uniqueBookingId?.toLowerCase() || '';
+      const uId = b.userId?.toLowerCase() || '';
+      const term = searchTerm.toLowerCase();
+      return bId.includes(term) || uId.includes(term);
+    });
   }, [allBookings, searchTerm]);
 
   const getStatusColor = (status: string) => {
@@ -72,6 +74,26 @@ export default function AdminBookingsAuditPage() {
       case 'Completed': return 'bg-slate-100 text-slate-600 border-none';
       case 'Cancelled': return 'bg-red-100 text-red-600 border-none';
       default: return 'bg-orange-100 text-orange-600 border-none';
+    }
+  };
+
+  const formatSafeDate = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
+    try {
+      const d = new Date(dateVal);
+      return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString();
+    } catch (e) {
+      return 'N/A';
+    }
+  };
+
+  const formatSafeTime = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
+    try {
+      const d = new Date(dateVal);
+      return isNaN(d.getTime()) ? 'N/A' : d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    } catch (e) {
+      return 'N/A';
     }
   };
 
@@ -170,16 +192,16 @@ export default function AdminBookingsAuditPage() {
                       <TableRow key={booking.id} className="hover:bg-slate-50 transition-colors border-slate-50">
                         <TableCell className="px-6 py-4">
                           <div className="flex flex-col">
-                            <span className="font-black text-blue-600 text-xs">#{booking.uniqueBookingId}</span>
+                            <span className="font-black text-blue-600 text-xs">#{booking.uniqueBookingId || 'N/A'}</span>
                             <span className="text-[9px] text-slate-300 font-bold font-mono">ID: {booking.id.substring(0, 8)}</span>
                           </div>
                         </TableCell>
                         <TableCell className="py-4">
                           <div className="flex items-center gap-2">
                              <div className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center font-black text-[9px] text-slate-400 shadow-inner">
-                               {booking.userId.charAt(0).toUpperCase()}
+                               {(booking.userId || '?').charAt(0).toUpperCase()}
                              </div>
-                             <span className="text-xs font-bold text-slate-700">Driver ID: {booking.userId.substring(0, 6)}</span>
+                             <span className="text-xs font-bold text-slate-700">Driver ID: {(booking.userId || '').substring(0, 6)}</span>
                           </div>
                         </TableCell>
                         <TableCell className="py-4">
@@ -192,18 +214,18 @@ export default function AdminBookingsAuditPage() {
                         </TableCell>
                         <TableCell className="py-4">
                           <div className="flex flex-col">
-                            <span className="text-[11px] font-bold text-slate-900">{new Date(booking.dateTime).toLocaleDateString()}</span>
-                            <span className="text-[9px] font-black text-slate-400 uppercase">{new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                            <span className="text-[11px] font-bold text-slate-900">{formatSafeDate(booking.dateTime)}</span>
+                            <span className="text-[9px] font-black text-slate-400 uppercase">{formatSafeTime(booking.dateTime)}</span>
                           </div>
                         </TableCell>
                         <TableCell className="py-4">
                            <Badge variant="outline" className="rounded-md border-slate-100 text-slate-400 font-black text-[9px] uppercase px-2 py-0.5">
-                             {booking.type}
+                             {booking.type || 'N/A'}
                            </Badge>
                         </TableCell>
                         <TableCell className="py-4">
                           <Badge className={cn("rounded-md font-black text-[9px] uppercase px-2 py-0.5 shadow-sm", getStatusColor(booking.status))}>
-                            {booking.status}
+                            {booking.status || 'N/A'}
                           </Badge>
                         </TableCell>
                         <TableCell className="px-6 py-4 text-right">

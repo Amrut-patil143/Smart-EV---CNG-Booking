@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -58,6 +59,12 @@ export default function AdminStationsApprovalPage() {
     }
   };
 
+  const filteredStations = stations?.filter(s => {
+    const nameMatch = (s.name || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const addressMatch = (s.address || '').toLowerCase().includes(searchTerm.toLowerCase());
+    return nameMatch || addressMatch;
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -112,32 +119,32 @@ export default function AdminStationsApprovalPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stations?.filter(s => s.name.toLowerCase().includes(searchTerm.toLowerCase())).map((station) => (
+                {filteredStations?.map((station) => (
                   <TableRow key={station.id} className="hover:bg-slate-50 transition-colors border-slate-50">
                     <TableCell className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-lg bg-slate-100 overflow-hidden shadow-sm">
                           <img src={station.imageUrl || `https://picsum.photos/seed/${station.id}/100/100`} className="object-cover w-full h-full" alt="" />
                         </div>
-                        <span className="font-bold text-slate-900 text-xs">{station.name}</span>
+                        <span className="font-bold text-slate-900 text-xs">{station.name || 'Unnamed Station'}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-4">
                       <Badge variant="outline" className="rounded-md border-slate-100 text-[10px] font-bold text-slate-500 uppercase px-2 py-0.5">
-                        {station.type}
+                        {station.type || 'N/A'}
                       </Badge>
                     </TableCell>
                     <TableCell className="py-4">
-                      <span className="text-xs font-medium text-slate-600">Owner ID: {station.ownerId.substring(0, 8)}</span>
+                      <span className="text-xs font-medium text-slate-600">Owner ID: {(station.ownerId || '').substring(0, 8)}</span>
                     </TableCell>
                     <TableCell className="py-4">
-                      <span className="text-xs text-slate-500 truncate max-w-[150px] inline-block">{station.address}</span>
+                      <span className="text-xs text-slate-500 truncate max-w-[150px] inline-block">{station.address || 'No Address'}</span>
                     </TableCell>
                     <TableCell className="py-4">
-                      <span className="text-xs font-bold text-slate-900">{station.totalPoints}</span>
+                      <span className="text-xs font-bold text-slate-900">{station.totalPoints || 0}</span>
                     </TableCell>
                     <TableCell className="py-4">
-                      <span className="text-xs font-black text-blue-600">₹{station.pricePerUnit}</span>
+                      <span className="text-xs font-black text-blue-600">₹{station.pricePerUnit || 0}</span>
                     </TableCell>
                     <TableCell className="py-4">
                       <Badge className={cn(
@@ -146,7 +153,7 @@ export default function AdminStationsApprovalPage() {
                         station.approvalStatus === 'rejected' ? "bg-red-100 text-red-600" :
                         "bg-orange-100 text-orange-600"
                       )}>
-                        {station.approvalStatus}
+                        {station.approvalStatus || 'pending'}
                       </Badge>
                     </TableCell>
                     <TableCell className="px-6 py-4 text-right">
@@ -163,7 +170,7 @@ export default function AdminStationsApprovalPage() {
           )}
         </CardContent>
         <div className="p-4 border-t flex items-center justify-between bg-slate-50/50">
-           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing 1 to {stations?.length || 0} of {stations?.length || 0} stations</p>
+           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Showing {filteredStations?.length || 0} of {stations?.length || 0} stations</p>
            <div className="flex items-center gap-1.5">
              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><ChevronLeft className="h-4 w-4" /></Button>
              <Button size="icon" className="h-8 w-8 rounded-lg bg-blue-600 text-white shadow-md text-xs font-bold">1</Button>

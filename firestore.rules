@@ -89,15 +89,8 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
-      // Split list access to ensure Admins can query the entire collection 
-      // without needing user-specific filters
-      allow list: if isAdminRole();
-      allow list: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || 
-        resource.data.ownerId == request.auth.uid
-      );
-
-      allow get: if isAdminRole() || (isSignedIn() && (
+      // Unified read rule for admins and owners/users
+      allow read, list: if isAdminRole() || (isSignedIn() && (
         resource.data.userId == request.auth.uid || 
         resource.data.ownerId == request.auth.uid
       ));
