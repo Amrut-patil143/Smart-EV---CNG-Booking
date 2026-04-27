@@ -103,7 +103,6 @@ function BookingCard({ booking }: { booking: any }) {
               
               <div className="text-right flex flex-col items-end">
                 <p className="text-3xl font-black text-slate-900 font-headline">₹{(station?.pricePerUnit * 12).toFixed(2)}</p>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Est. Network Total</p>
               </div>
             </div>
 
