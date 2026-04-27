@@ -32,7 +32,7 @@ import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, limit } from 'firebase/firestore'
+import { collection, query, where } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 const chartData = [
@@ -57,7 +57,6 @@ export default function OwnerDashboardPage() {
     setMounted(true);
   }, []);
 
-  // Removed orderBy to avoid composite index requirement (Missing index error masks as Permission Error)
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
@@ -68,7 +67,6 @@ export default function OwnerDashboardPage() {
 
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
-  // Process and sort in memory
   const processedBookings = useMemo(() => {
     if (!allBookings) return [];
     return [...allBookings].sort((a, b) => {
@@ -79,10 +77,10 @@ export default function OwnerDashboardPage() {
   }, [allBookings]);
 
   const stats = [
-    { title: "Network Reservations", value: processedBookings?.length?.toString() || "0", icon: Ticket, sub: "Total volume", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
-    { title: "Active Hardware", value: "3", icon: Activity, sub: "Units online", trend: "Stable", color: "text-blue-600", bg: "bg-blue-50" },
-    { title: "Grid Status", value: "Optimal", icon: Zap, sub: "All nodes nominal", trend: "100%", color: "text-amber-600", bg: "bg-amber-50" },
-    { title: "Yield (Est.)", value: `₹${((processedBookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Gross network revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
+    { title: "Total Bookings", value: processedBookings?.length?.toString() || "0", icon: Ticket, sub: "All reservations", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
+    { title: "Active Units", value: "3", icon: Activity, sub: "Points online", trend: "Stable", color: "text-blue-600", bg: "bg-blue-50" },
+    { title: "System Status", value: "Optimal", icon: Zap, sub: "Working normally", trend: "100%", color: "text-amber-600", bg: "bg-amber-50" },
+    { title: "Total Earnings", value: `₹${((processedBookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Est. revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
   ];
 
   const handleAiPrediction = async () => {
@@ -103,7 +101,7 @@ export default function OwnerDashboardPage() {
         predictionPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
       });
       setAiResult(result);
-      toast({ title: "Grid Intelligence Sync", description: "AI strategy has been successfully calculated." });
+      toast({ title: "AI Analysis Complete", description: "AI has finished looking at your data." });
     } catch (error) {
       toast({ title: "Error", description: "Failed to generate prediction.", variant: "destructive" });
     } finally {
@@ -115,19 +113,18 @@ export default function OwnerDashboardPage() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700 max-w-7xl mx-auto">
-      {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Grid Management Console</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Station Dashboard</span>
           </div>
-          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Terminal</h1>
-          <p className="text-slate-500 mt-1 font-medium">Monitoring and optimizing your station infrastructure.</p>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Overview</h1>
+          <p className="text-slate-500 mt-1 font-medium">Manage your charging stations and see how they are doing.</p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" className="h-11 rounded-xl border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-50 transition-all">
-            <Download className="mr-2 h-4 w-4" /> Export Audit
+            <Download className="mr-2 h-4 w-4" /> Export Report
           </Button>
           <Button 
             onClick={handleAiPrediction} 
@@ -135,12 +132,11 @@ export default function OwnerDashboardPage() {
             className="h-11 rounded-xl px-6 font-black uppercase tracking-widest text-[10px] bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10 transition-all active:scale-95"
           >
             {predicting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <BrainCircuit className="mr-2 h-3.5 w-3.5" />}
-            Analyze Strategy
+            AI Prediction
           </Button>
         </div>
       </div>
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {stats.map((stat) => (
           <Card key={stat.title} className="border-none shadow-sm hover:shadow-md transition-all duration-300 rounded-3xl bg-white overflow-hidden group">
@@ -161,17 +157,15 @@ export default function OwnerDashboardPage() {
         ))}
       </div>
 
-      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Utilization Chart */}
         <Card className="lg:col-span-2 border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
           <CardHeader className="p-10 pb-4 flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-2xl font-bold font-headline text-slate-900">Resource Velocity</CardTitle>
-              <CardDescription className="text-slate-500 mt-1 font-medium">Daily booking frequency distribution</CardDescription>
+              <CardTitle className="text-2xl font-bold font-headline text-slate-900">Booking Activity</CardTitle>
+              <CardDescription className="text-slate-500 mt-1 font-medium">Number of bookings over the last 7 days.</CardDescription>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              <Calendar className="h-3 w-3" /> Past 7 Days
+              <Calendar className="h-3 w-3" /> Past Week
             </div>
           </CardHeader>
           <CardContent className="p-10 pt-6">
@@ -198,7 +192,6 @@ export default function OwnerDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* AI Insights Panel */}
         <Card className="border-none shadow-sm rounded-[2.5rem] bg-[#0F172A] text-white overflow-hidden relative">
           <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
           <CardHeader className="p-10 relative">
@@ -206,9 +199,9 @@ export default function OwnerDashboardPage() {
                <div className="p-2 bg-white/5 rounded-xl border border-white/5">
                  <BrainCircuit className="h-6 w-6 text-emerald-400" />
                </div>
-               <CardTitle className="text-2xl font-bold font-headline">Smart Grid</CardTitle>
+               <CardTitle className="text-2xl font-bold font-headline">AI Advice</CardTitle>
             </div>
-            <CardDescription className="text-slate-400 font-medium">Predictive demand and adjustments</CardDescription>
+            <CardDescription className="text-slate-400 font-medium">AI tips to help you manage slots.</CardDescription>
           </CardHeader>
           <CardContent className="p-10 pt-0 space-y-6 relative">
             {aiResult ? (
@@ -226,7 +219,7 @@ export default function OwnerDashboardPage() {
                     </div>
                   </div>
                 ))}
-                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100 shadow-xl transition-all">Full Strategy Report</Button>
+                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100 shadow-xl transition-all">Full AI Report</Button>
               </div>
             ) : (
               <div className="text-center py-16 space-y-8">
@@ -234,8 +227,8 @@ export default function OwnerDashboardPage() {
                   <AlertCircle className="h-10 w-10 text-slate-700" />
                 </div>
                 <div className="space-y-2">
-                  <p className="text-white font-bold text-lg">System Idle</p>
-                  <p className="text-slate-500 text-sm font-medium px-4">Initialize the AI engine to synchronize with live grid demand patterns.</p>
+                  <p className="text-white font-bold text-lg">AI is Ready</p>
+                  <p className="text-slate-500 text-sm font-medium px-4">Run the AI to see predicted demand for your stations.</p>
                 </div>
                 <Button 
                   variant="outline" 
@@ -243,7 +236,7 @@ export default function OwnerDashboardPage() {
                   onClick={handleAiPrediction}
                   disabled={predicting}
                 >
-                  {predicting ? <Loader2 className="animate-spin mr-2" /> : "Bootstrap Intelligence"}
+                  {predicting ? <Loader2 className="animate-spin mr-2" /> : "Run AI Now"}
                 </Button>
               </div>
             )}
@@ -251,14 +244,13 @@ export default function OwnerDashboardPage() {
         </Card>
       </div>
 
-      {/* Bottom Row Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
           <CardHeader className="p-10 border-b border-slate-50">
             <div className="flex items-center justify-between">
-              <CardTitle className="font-headline text-2xl font-bold">Recent Reservations</CardTitle>
+              <CardTitle className="font-headline text-2xl font-bold">Latest Bookings</CardTitle>
               <Button variant="ghost" asChild className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
-                <Link href="/owner/bookings">View Ledger</Link>
+                <Link href="/owner/bookings">View All</Link>
               </Button>
             </div>
           </CardHeader>
@@ -269,7 +261,7 @@ export default function OwnerDashboardPage() {
               ) : (processedBookings || []).length === 0 ? (
                 <div className="p-20 text-center text-slate-400">
                   <Ticket className="h-10 w-10 mx-auto mb-4 opacity-10" />
-                  <p className="font-bold uppercase tracking-widest text-xs">No active registry entries</p>
+                  <p className="font-bold uppercase tracking-widest text-xs">No bookings yet</p>
                 </div>
               ) : (processedBookings || []).slice(0, 4).map((booking) => (
                 <div key={booking.id} className="flex items-center justify-between p-8 hover:bg-slate-50/50 transition-all group">
@@ -300,14 +292,15 @@ export default function OwnerDashboardPage() {
            <div className="bg-slate-50 h-24 w-24 rounded-[2.5rem] flex items-center justify-center mb-8 border border-slate-100 shadow-inner">
              <Activity className="h-10 w-10 text-slate-200" />
            </div>
-           <h3 className="text-2xl font-bold font-headline text-slate-900 mb-2">Network Diagnostics</h3>
-           <p className="text-slate-500 font-medium max-w-xs mb-8 leading-relaxed">System latency, hardware temperature, and load balancing are all within normal operating parameters.</p>
+           <h3 className="text-2xl font-bold font-headline text-slate-900 mb-2">Station Status</h3>
+           <p className="text-slate-500 font-medium max-w-xs mb-8 leading-relaxed">All your charging points are working normally.</p>
            <div className="flex items-center gap-2 px-6 py-2 bg-emerald-50 rounded-full border border-emerald-100">
              <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-             <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">All Systems Nominal</span>
+             <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Everything is OK</span>
            </div>
         </Card>
       </div>
     </div>
   )
 }
+
