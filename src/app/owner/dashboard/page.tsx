@@ -12,7 +12,11 @@ import {
   BrainCircuit, 
   TrendingUp,
   AlertCircle,
-  Loader2
+  Loader2,
+  Download,
+  Calendar,
+  ArrowUpRight,
+  MoreHorizontal
 } from 'lucide-react'
 import { 
   LineChart, 
@@ -28,7 +32,8 @@ import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
+import { collection, query, where, orderBy, limit } from 'firebase/firestore'
+import { cn } from '@/lib/utils'
 
 const chartData = [
   { name: 'Mon', bookings: 40 },
@@ -54,17 +59,21 @@ export default function OwnerDashboardPage() {
 
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Filtering by ownerId to respect security rules and efficiency
-    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
+    return query(
+      collection(db, 'bookings'), 
+      where('ownerId', '==', user.uid),
+      orderBy('createdAt', 'desc'),
+      limit(10)
+    );
   }, [db, user]);
 
   const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
   const stats = [
-    { title: "Total Bookings", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "My Network", trend: "+12%" },
-    { title: "Active Units", value: "3", icon: Activity, sub: "Running now", trend: "+1" },
-    { title: "Network Status", value: "Online", icon: Zap, sub: "Optimal", trend: "0%" },
-    { title: "Est. Revenue", value: `₹${((bookings?.length || 0) * 12 * 45).toFixed(0)}`, icon: DollarSign, sub: "My Stations", trend: "+8.5%" },
+    { title: "Network Reservations", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "Total volume", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
+    { title: "Active Hardware", value: "3", icon: Activity, sub: "Units online", trend: "Stable", color: "text-blue-600", bg: "bg-blue-50" },
+    { title: "Grid Status", value: "Optimal", icon: Zap, sub: "All nodes nominal", trend: "100%", color: "text-amber-600", bg: "bg-amber-50" },
+    { title: "Yield (Est.)", value: `₹${((bookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Gross network revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
   ];
 
   const handleAiPrediction = async () => {
@@ -85,7 +94,7 @@ export default function OwnerDashboardPage() {
         predictionPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
       });
       setAiResult(result);
-      toast({ title: "Prediction Ready", description: "AI analysis completed successfully." });
+      toast({ title: "Grid Intelligence Sync", description: "AI strategy has been successfully calculated." });
     } catch (error) {
       toast({ title: "Error", description: "Failed to generate prediction.", variant: "destructive" });
     } finally {
@@ -93,64 +102,68 @@ export default function OwnerDashboardPage() {
     }
   };
 
-  if (!mounted) return <div className="p-8 bg-slate-50 min-h-screen animate-pulse rounded-[3rem]" />;
+  if (!mounted) return <div className="min-h-screen bg-slate-50/50 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-emerald-500" /></div>;
 
   return (
-    <div className="space-y-12 animate-in fade-in duration-700">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+    <div className="space-y-8 animate-in fade-in duration-700 max-w-7xl mx-auto">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
-          <Badge className="mb-4 bg-emerald-500/10 text-emerald-600 border-none px-4 py-1.5 font-black uppercase tracking-widest text-[10px]">
-            Network Terminal: Active
-          </Badge>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Grid Management Console</span>
+          </div>
           <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Terminal</h1>
-          <p className="text-slate-500 mt-2 text-lg">Manage and optimize your station infrastructure.</p>
+          <p className="text-slate-500 mt-1 font-medium">Monitoring and optimizing your station infrastructure.</p>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" className="rounded-2xl h-12 px-6 font-bold border-slate-200 bg-white">
-            Download Report
+        <div className="flex items-center gap-3">
+          <Button variant="outline" className="h-11 rounded-xl border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-50 transition-all">
+            <Download className="mr-2 h-4 w-4" /> Export Audit
           </Button>
           <Button 
             onClick={handleAiPrediction} 
             disabled={predicting} 
-            className="rounded-2xl h-12 px-6 font-bold bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10"
+            className="h-11 rounded-xl px-6 font-black uppercase tracking-widest text-[10px] bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10 transition-all active:scale-95"
           >
-            {predicting ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <BrainCircuit className="mr-2 h-4 w-4" />
-            )}
-            Run AI Strategy
+            {predicting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <BrainCircuit className="mr-2 h-3.5 w-3.5" />}
+            Analyze Strategy
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {stats.map((stat) => (
-          <Card key={stat.title} className="border-none shadow-sm hover:shadow-2xl transition-all duration-500 rounded-[2.5rem] bg-white group">
-            <CardContent className="p-8">
-              <div className="flex justify-between items-start mb-6">
-                <div className="p-4 rounded-3xl bg-slate-50 transition-transform group-hover:scale-110 duration-500">
-                  <stat.icon className="h-7 w-7 text-emerald-600" />
+          <Card key={stat.title} className="border-none shadow-sm hover:shadow-md transition-all duration-300 rounded-3xl bg-white overflow-hidden group">
+            <CardContent className="p-6">
+              <div className="flex justify-between items-start mb-4">
+                <div className={cn("p-3 rounded-2xl transition-transform group-hover:scale-110 duration-500", stat.bg)}>
+                  <stat.icon className={cn("h-5 w-5", stat.color)} />
                 </div>
-                <Badge variant="secondary" className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px] px-3">
-                  {stat.trend}
-                </Badge>
+                <div className="flex items-center gap-1 text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  <ArrowUpRight className="h-3 w-3" /> {stat.trend}
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{stat.title}</p>
-                <h3 className="text-4xl font-bold font-headline text-slate-900 tracking-tighter">{stat.value}</h3>
-                <p className="text-[10px] font-black text-slate-400 uppercase mt-2 tracking-tighter">{stat.sub}</p>
-              </div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.title}</p>
+              <h3 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">{stat.value}</h3>
+              <p className="text-[10px] font-bold text-slate-400 mt-1">{stat.sub}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
+      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Utilization Chart */}
         <Card className="lg:col-span-2 border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
-          <CardHeader className="p-10 pb-0">
-            <CardTitle className="text-2xl font-bold font-headline text-slate-900">Platform Utilization</CardTitle>
-            <CardDescription className="text-slate-500 mt-1">Booking velocity overview</CardDescription>
+          <CardHeader className="p-10 pb-4 flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-2xl font-bold font-headline text-slate-900">Resource Velocity</CardTitle>
+              <CardDescription className="text-slate-500 mt-1 font-medium">Daily booking frequency distribution</CardDescription>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              <Calendar className="h-3 w-3" /> Past 7 Days
+            </div>
           </CardHeader>
           <CardContent className="p-10 pt-6">
             <div className="h-[350px] w-full">
@@ -176,23 +189,26 @@ export default function OwnerDashboardPage() {
           </CardContent>
         </Card>
 
+        {/* AI Insights Panel */}
         <Card className="border-none shadow-sm rounded-[2.5rem] bg-[#0F172A] text-white overflow-hidden relative">
           <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
           <CardHeader className="p-10 relative">
-            <CardTitle className="text-2xl font-bold font-headline flex items-center gap-3">
-              <BrainCircuit className="h-7 w-7 text-emerald-400" />
-              Smart Insights
-            </CardTitle>
-            <CardDescription className="text-slate-400">AI strategy & demand prediction</CardDescription>
+            <div className="flex items-center gap-3 mb-2">
+               <div className="p-2 bg-white/5 rounded-xl border border-white/5">
+                 <BrainCircuit className="h-6 w-6 text-emerald-400" />
+               </div>
+               <CardTitle className="text-2xl font-bold font-headline">Smart Grid</CardTitle>
+            </div>
+            <CardDescription className="text-slate-400 font-medium">Predictive demand and adjustments</CardDescription>
           </CardHeader>
           <CardContent className="p-10 pt-0 space-y-6 relative">
             {aiResult ? (
-              <div className="space-y-6">
+              <div className="space-y-6 animate-in slide-in-from-right-5 duration-500">
                 {aiResult.predictions.slice(0, 2).map((p: any, i: number) => (
-                  <div key={i} className="bg-white/5 border border-white/5 p-6 rounded-[2rem] space-y-4">
+                  <div key={i} className="bg-white/5 border border-white/5 p-6 rounded-3xl space-y-4 hover:bg-white/[0.07] transition-all">
                     <div className="flex justify-between items-center">
                       <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">{new Date(p.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                      <Badge className="bg-emerald-500 text-white text-[9px] border-none px-3 font-black uppercase tracking-widest">{p.demandLevel}</Badge>
+                      <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] px-3 font-black uppercase tracking-widest">{p.demandLevel}</Badge>
                     </div>
                     <p className="text-sm leading-relaxed text-slate-300 font-medium">{p.reasoning}</p>
                     <div className="pt-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 border-t border-white/5">
@@ -201,21 +217,24 @@ export default function OwnerDashboardPage() {
                     </div>
                   </div>
                 ))}
-                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100">Full Strategy Report</Button>
+                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100 shadow-xl transition-all">Full Strategy Report</Button>
               </div>
             ) : (
-              <div className="text-center py-12 space-y-6">
-                <div className="bg-white/5 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-4 border border-white/5">
-                  <AlertCircle className="h-10 w-10 text-slate-600" />
+              <div className="text-center py-16 space-y-8">
+                <div className="bg-white/5 h-24 w-24 rounded-[2.5rem] flex items-center justify-center mx-auto border border-white/5 shadow-2xl">
+                  <AlertCircle className="h-10 w-10 text-slate-700" />
                 </div>
-                <p className="text-slate-400 font-medium text-lg">No strategy run recently.</p>
+                <div className="space-y-2">
+                  <p className="text-white font-bold text-lg">System Idle</p>
+                  <p className="text-slate-500 text-sm font-medium px-4">Initialize the AI engine to synchronize with live grid demand patterns.</p>
+                </div>
                 <Button 
                   variant="outline" 
-                  className="bg-transparent border-white/20 text-white hover:bg-white/5 rounded-2xl h-14 px-10 font-black uppercase tracking-widest text-[10px]"
+                  className="bg-transparent border-white/20 text-white hover:bg-white/5 rounded-2xl h-14 px-10 font-black uppercase tracking-widest text-[10px] transition-all"
                   onClick={handleAiPrediction}
                   disabled={predicting}
                 >
-                  {predicting ? <Loader2 className="animate-spin" /> : "Initiate Strategy AI"}
+                  {predicting ? <Loader2 className="animate-spin mr-2" /> : "Bootstrap Intelligence"}
                 </Button>
               </div>
             )}
@@ -223,53 +242,64 @@ export default function OwnerDashboardPage() {
         </Card>
       </div>
 
+      {/* Bottom Row Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
-          <CardHeader className="p-10">
-            <CardTitle className="font-headline text-2xl">Recent Reservations</CardTitle>
+        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
+          <CardHeader className="p-10 border-b border-slate-50">
+            <div className="flex items-center justify-between">
+              <CardTitle className="font-headline text-2xl font-bold">Recent Reservations</CardTitle>
+              <Button variant="ghost" asChild className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                <Link href="/owner/bookings">View Ledger</Link>
+              </Button>
+            </div>
           </CardHeader>
-          <CardContent className="px-10 pb-10">
-            <div className="space-y-4">
+          <CardContent className="p-0">
+            <div className="divide-y divide-slate-50">
               {isBookingsLoading ? (
-                <div className="flex justify-center p-10"><Loader2 className="animate-spin text-emerald-500" /></div>
+                <div className="flex justify-center p-20"><Loader2 className="animate-spin text-emerald-500" /></div>
               ) : (bookings || []).length === 0 ? (
-                <p className="text-center text-slate-400 py-10 font-bold uppercase tracking-widest text-xs">No activity yet</p>
+                <div className="p-20 text-center text-slate-400">
+                  <Ticket className="h-10 w-10 mx-auto mb-4 opacity-10" />
+                  <p className="font-bold uppercase tracking-widest text-xs">No active registry entries</p>
+                </div>
               ) : (bookings || []).slice(0, 4).map((booking) => (
-                <div key={booking.id} className="flex items-center justify-between p-5 rounded-3xl bg-slate-50/50 border border-slate-50 hover:bg-slate-50 transition-all">
-                  <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 rounded-2xl bg-white flex items-center justify-center font-black text-emerald-600 shadow-sm border border-slate-100">
+                <div key={booking.id} className="flex items-center justify-between p-8 hover:bg-slate-50/50 transition-all group">
+                  <div className="flex items-center gap-5">
+                    <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-black text-emerald-600 shadow-sm transition-transform group-hover:scale-110">
                       {booking.userId.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="font-black text-slate-900 text-sm">#{booking.uniqueBookingId}</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{new Date(booking.dateTime).toLocaleString()}</p>
+                      <p className="font-black text-slate-900 text-sm tracking-widest">#{booking.uniqueBookingId}</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-0.5">{new Date(booking.dateTime).toLocaleString()}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <Badge variant="outline" className="mb-2 rounded-lg border-slate-200 text-slate-500 font-black text-[9px] px-3">{booking.type}</Badge>
-                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">{booking.status}</p>
+                  <div className="flex flex-col items-end gap-2">
+                    <Badge variant="outline" className="rounded-lg border-slate-100 text-slate-400 font-black text-[9px] uppercase px-3">{booking.type}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      <div className={cn("h-1.5 w-1.5 rounded-full", booking.status === 'Completed' ? 'bg-slate-400' : 'bg-emerald-500')} />
+                      <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{booking.status}</p>
+                    </div>
                   </div>
                 </div>
               ))}
-              <Button variant="link" className="w-full text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-emerald-600 transition-colors pt-6" asChild>
-                <Link href="/owner/bookings">View My Ledger</Link>
-              </Button>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
-          <CardHeader className="p-10">
-            <CardTitle className="font-headline text-2xl">Network Alert Centers</CardTitle>
-          </CardHeader>
-          <CardContent className="px-10 pb-10">
-             <div className="p-10 bg-slate-50 rounded-[2rem] text-center border-2 border-dashed border-slate-100">
-               <Activity className="h-12 w-12 text-slate-200 mx-auto mb-6" />
-               <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">All network systems nominal</p>
-             </div>
-          </CardContent>
+        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white flex flex-col justify-center items-center text-center p-10 relative overflow-hidden">
+           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500" />
+           <div className="bg-slate-50 h-24 w-24 rounded-[2.5rem] flex items-center justify-center mb-8 border border-slate-100 shadow-inner">
+             <Activity className="h-10 w-10 text-slate-200" />
+           </div>
+           <h3 className="text-2xl font-bold font-headline text-slate-900 mb-2">Network Diagnostics</h3>
+           <p className="text-slate-500 font-medium max-w-xs mb-8 leading-relaxed">System latency, hardware temperature, and load balancing are all within normal operating parameters.</p>
+           <div className="flex items-center gap-2 px-6 py-2 bg-emerald-50 rounded-full border border-emerald-100">
+             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+             <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">All Systems Nominal</span>
+           </div>
         </Card>
       </div>
     </div>
   )
 }
+
