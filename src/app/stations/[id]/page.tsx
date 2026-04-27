@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useParams, useRouter } from 'next/navigation'
@@ -7,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
 import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2, AlertCircle, Car } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useDoc, useMemoFirebase, useUser, useCollection } from '@/firebase'
@@ -47,6 +48,38 @@ export default function StationDetailsPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const allSlots = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];
+
+  const availableSlots = useMemo(() => {
+    if (!date) return allSlots;
+    
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+
+    if (!isToday) return allSlots;
+
+    return allSlots.filter(slotTimeStr => {
+      const [time, period] = slotTimeStr.split(' ');
+      let [hours, minutes] = time.split(':').map(Number);
+      
+      if (period === 'PM' && hours !== 12) hours += 12;
+      if (period === 'AM' && hours === 12) hours = 0;
+
+      const slotDateTime = new Date(date);
+      slotDateTime.setHours(hours, minutes, 0, 0);
+
+      // Slots must be in the future
+      return slotDateTime > now;
+    });
+  }, [date]);
+
+  // Reset selected slot if it's no longer available in the filtered list
+  useEffect(() => {
+    if (slot && !availableSlots.includes(slot)) {
+      setSlot("");
+    }
+  }, [availableSlots, slot]);
 
   if (isLoading) return <div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>;
   if (!station) return <div className="min-h-screen flex items-center justify-center bg-slate-50 font-bold text-slate-400">Station not found</div>;
@@ -118,8 +151,6 @@ export default function StationDetailsPage() {
       setBookingLoading(false);
     }
   };
-
-  const slots = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];
 
   const isDateDisabled = (day: Date) => {
     const today = new Date();
@@ -244,22 +275,28 @@ export default function StationDetailsPage() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-3">
-                    {slots.map((s) => (
-                      <Button
-                        key={s}
-                        variant={slot === s ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSlot(s)}
-                        className={cn(
-                          "h-10 md:h-12 rounded-xl md:rounded-2xl font-bold transition-all border-slate-100 text-[10px] md:text-[11px]",
-                          slot === s 
-                            ? "bg-emerald-600 shadow-xl shadow-emerald-600/20 text-white border-transparent" 
-                            : "text-slate-600 hover:bg-slate-50 hover:border-slate-200"
-                        )}
-                      >
-                        {s}
-                      </Button>
-                    ))}
+                    {availableSlots.length > 0 ? (
+                      availableSlots.map((s) => (
+                        <Button
+                          key={s}
+                          variant={slot === s ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setSlot(s)}
+                          className={cn(
+                            "h-10 md:h-12 rounded-xl md:rounded-2xl font-bold transition-all border-slate-100 text-[10px] md:text-[11px]",
+                            slot === s 
+                              ? "bg-emerald-600 shadow-xl shadow-emerald-600/20 text-white border-transparent" 
+                              : "text-slate-600 hover:bg-slate-50 hover:border-slate-200"
+                          )}
+                        >
+                          {s}
+                        </Button>
+                      ))
+                    ) : (
+                      <div className="col-span-full p-4 bg-slate-50 rounded-xl text-center">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">No slots remaining for today</p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
