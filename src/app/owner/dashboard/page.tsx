@@ -1,70 +1,46 @@
 
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { 
-  Ticket, 
-  Activity, 
-  DollarSign, 
-  Zap, 
-  BrainCircuit, 
-  TrendingUp,
-  AlertCircle,
+  Fuel, 
+  Calendar, 
+  IndianRupee, 
+  Clock, 
   Loader2,
-  Download,
-  Calendar,
-  ArrowUpRight,
-  MoreHorizontal
+  ChevronRight,
+  User as UserIcon
 } from 'lucide-react'
-import { 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip as ChartTooltip, 
-  ResponsiveContainer 
-} from 'recharts'
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
-import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
-const chartData = [
-  { name: 'Mon', bookings: 40 },
-  { name: 'Tue', bookings: 30 },
-  { name: 'Wed', bookings: 65 },
-  { name: 'Thu', bookings: 45 },
-  { name: 'Fri', bookings: 90 },
-  { name: 'Sat', bookings: 85 },
-  { name: 'Sun', bookings: 55 },
-];
-
 export default function OwnerDashboardPage() {
-  const { toast } = useToast();
   const db = useFirestore();
   const { user } = useUser();
-  const [predicting, setPredicting] = useState(false);
-  const [aiResult, setAiResult] = useState<any>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Fetch Owner's Stations
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(collection(db, 'stations'), where('ownerId', '==', user.uid));
+  }, [db, user]);
+  const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+
+  // Fetch Bookings for these stations
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(
-      collection(db, 'bookings'), 
-      where('ownerId', '==', user.uid)
-    );
+    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
   }, [db, user]);
-
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
   const processedBookings = useMemo(() => {
@@ -76,210 +52,103 @@ export default function OwnerDashboardPage() {
     });
   }, [allBookings]);
 
-  const stats = [
-    { title: "Total Bookings", value: processedBookings?.length?.toString() || "0", icon: Ticket, sub: "All reservations", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
-    { title: "Active Units", value: "3", icon: Activity, sub: "Points online", trend: "Stable", color: "text-blue-600", bg: "bg-blue-50" },
-    { title: "System Status", value: "Optimal", icon: Zap, sub: "Working normally", trend: "100%", color: "text-amber-600", bg: "bg-amber-50" },
-    { title: "Total Earnings", value: `₹${((processedBookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Est. revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
-  ];
+  const stats = useMemo(() => {
+    const totalStations = stations?.length || 0;
+    const totalBookings = allBookings?.length || 0;
+    
+    // Simple mock calculation for earnings based on completed bookings
+    const totalEarnings = (allBookings || [])
+      .filter(b => b.status === 'Completed' || b.status === 'Upcoming')
+      .reduce((acc, curr) => acc + (20 * 12), 0); // Mock rate: 20 per unit * 12 units
 
-  const handleAiPrediction = async () => {
-    setPredicting(true);
-    try {
-      const result = await predictStationDemand({
-        stationId: 'active-network',
-        stationType: 'BOTH',
-        currentCapacity: 12,
-        historicalBookings: (processedBookings || []).slice(0, 5).map(b => ({
-          dateTime: b.dateTime,
-          type: b.type,
-          status: b.status
-        })),
-        localEvents: ['Regional Tech Expo'],
-        weatherForecast: 'Sunny and warm, high 24°C',
-        predictionPeriodStart: new Date().toISOString(),
-        predictionPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
-      });
-      setAiResult(result);
-      toast({ title: "AI Analysis Complete", description: "AI has finished looking at your data." });
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to generate prediction.", variant: "destructive" });
-    } finally {
-      setPredicting(false);
-    }
-  };
+    // Mock occupancy calculation
+    const avgOccupancy = totalStations > 0 ? 68 : 0;
 
-  if (!mounted) return <div className="min-h-screen bg-slate-50/50 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-emerald-500" /></div>;
+    return [
+      { title: "Total Stations", value: totalStations, icon: Fuel, color: "text-emerald-600", bg: "bg-emerald-50" },
+      { title: "Total Bookings", value: totalBookings, icon: Calendar, color: "text-blue-600", bg: "bg-blue-50" },
+      { title: "Total Earnings", value: `₹ ${totalEarnings.toLocaleString()}`, icon: IndianRupee, color: "text-amber-600", bg: "bg-amber-50" },
+      { title: "Avg. Occupancy", value: `${avgOccupancy}%`, icon: Clock, color: "text-purple-600", bg: "bg-purple-50" },
+    ];
+  }, [stations, allBookings]);
+
+  if (!mounted) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
+    </div>
+  );
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+    <div className="space-y-8 max-w-7xl mx-auto p-4 lg:p-8">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Station Dashboard</span>
-          </div>
-          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Host Overview</h1>
-          <p className="text-slate-500 mt-1 font-medium">Manage your charging stations and see how they are doing.</p>
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Welcome back, {user?.displayName?.split(' ')[0] || "Owner"}!</h1>
+          <p className="text-slate-500 font-medium mt-1">Here's what's happening at your station.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="outline" className="h-11 rounded-xl border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-50 transition-all">
-            <Download className="mr-2 h-4 w-4" /> Export Report
-          </Button>
-          <Button 
-            onClick={handleAiPrediction} 
-            disabled={predicting} 
-            className="h-11 rounded-xl px-6 font-black uppercase tracking-widest text-[10px] bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10 transition-all active:scale-95"
-          >
-            {predicting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <BrainCircuit className="mr-2 h-3.5 w-3.5" />}
-            AI Prediction
-          </Button>
+        <div className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-sm text-sm font-bold text-slate-600">
+          <Calendar className="h-4 w-4 text-slate-400" />
+          {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
       </div>
 
+      {/* Quick Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat) => (
-          <Card key={stat.title} className="border-none shadow-sm hover:shadow-md transition-all duration-300 rounded-3xl bg-white overflow-hidden group">
-            <CardContent className="p-6">
-              <div className="flex justify-between items-start mb-4">
-                <div className={cn("p-3 rounded-2xl transition-transform group-hover:scale-110 duration-500", stat.bg)}>
-                  <stat.icon className={cn("h-5 w-5", stat.color)} />
-                </div>
-                <div className="flex items-center gap-1 text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  <ArrowUpRight className="h-3 w-3" /> {stat.trend}
-                </div>
+        {stats.map((stat, i) => (
+          <Card key={i} className="border-none shadow-sm rounded-2xl bg-white overflow-hidden">
+            <CardContent className="p-6 flex items-center gap-5">
+              <div className={cn("p-4 rounded-2xl", stat.bg)}>
+                <stat.icon className={cn("h-7 w-7", stat.color)} />
               </div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.title}</p>
-              <h3 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">{stat.value}</h3>
-              <p className="text-[10px] font-bold text-slate-400 mt-1">{stat.sub}</p>
+              <div>
+                <h3 className="text-2xl font-bold text-slate-900 leading-none">{stat.value}</h3>
+                <p className="text-sm font-bold text-slate-400 mt-2">{stat.title}</p>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <Card className="lg:col-span-2 border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
-          <CardHeader className="p-10 pb-4 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-2xl font-bold font-headline text-slate-900">Booking Activity</CardTitle>
-              <CardDescription className="text-slate-500 mt-1 font-medium">Number of bookings over the last 7 days.</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              <Calendar className="h-3 w-3" /> Past Week
-            </div>
-          </CardHeader>
-          <CardContent className="p-10 pt-6">
-            <div className="h-[350px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#94a3b8', fontWeight: 600}} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#94a3b8', fontWeight: 600}} />
-                  <ChartTooltip 
-                    contentStyle={{ borderRadius: '20px', border: 'none', boxShadow: '0 20px 50px rgba(0,0,0,0.1)', padding: '15px' }}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="bookings" 
-                    stroke="#10b981" 
-                    strokeWidth={4} 
-                    dot={{r: 6, strokeWidth: 4, fill: '#fff', stroke: '#10b981'}} 
-                    activeDot={{r: 8, strokeWidth: 0}}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-none shadow-sm rounded-[2.5rem] bg-[#0F172A] text-white overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
-          <CardHeader className="p-10 relative">
-            <div className="flex items-center gap-3 mb-2">
-               <div className="p-2 bg-white/5 rounded-xl border border-white/5">
-                 <BrainCircuit className="h-6 w-6 text-emerald-400" />
-               </div>
-               <CardTitle className="text-2xl font-bold font-headline">AI Advice</CardTitle>
-            </div>
-            <CardDescription className="text-slate-400 font-medium">AI tips to help you manage slots.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-10 pt-0 space-y-6 relative">
-            {aiResult ? (
-              <div className="space-y-6 animate-in slide-in-from-right-5 duration-500">
-                {aiResult.predictions.slice(0, 2).map((p: any, i: number) => (
-                  <div key={i} className="bg-white/5 border border-white/5 p-6 rounded-3xl space-y-4 hover:bg-white/[0.07] transition-all">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">{new Date(p.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                      <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] px-3 font-black uppercase tracking-widest">{p.demandLevel}</Badge>
-                    </div>
-                    <p className="text-sm leading-relaxed text-slate-300 font-medium">{p.reasoning}</p>
-                    <div className="pt-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 border-t border-white/5">
-                      <TrendingUp className="h-4 w-4" />
-                      {p.suggestedAction}
-                    </div>
-                  </div>
-                ))}
-                <Button variant="secondary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs bg-white text-slate-900 hover:bg-slate-100 shadow-xl transition-all">Full AI Report</Button>
-              </div>
-            ) : (
-              <div className="text-center py-16 space-y-8">
-                <div className="bg-white/5 h-24 w-24 rounded-[2.5rem] flex items-center justify-center mx-auto border border-white/5 shadow-2xl">
-                  <AlertCircle className="h-10 w-10 text-slate-700" />
-                </div>
-                <div className="space-y-2">
-                  <p className="text-white font-bold text-lg">AI is Ready</p>
-                  <p className="text-slate-500 text-sm font-medium px-4">Run the AI to see predicted demand for your stations.</p>
-                </div>
-                <Button 
-                  variant="outline" 
-                  className="bg-transparent border-white/20 text-white hover:bg-white/5 rounded-2xl h-14 px-10 font-black uppercase tracking-widest text-[10px] transition-all"
-                  onClick={handleAiPrediction}
-                  disabled={predicting}
-                >
-                  {predicting ? <Loader2 className="animate-spin mr-2" /> : "Run AI Now"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
-          <CardHeader className="p-10 border-b border-slate-50">
-            <div className="flex items-center justify-between">
-              <CardTitle className="font-headline text-2xl font-bold">Latest Bookings</CardTitle>
-              <Button variant="ghost" asChild className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
-                <Link href="/owner/bookings">View All</Link>
-              </Button>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Recent Bookings Section */}
+        <Card className="lg:col-span-4 border-none shadow-sm rounded-2xl bg-white overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between px-6 py-5 border-b border-slate-50">
+            <CardTitle className="text-lg font-bold text-slate-900">Recent Bookings</CardTitle>
+            <Button variant="link" asChild className="text-blue-600 font-bold text-sm h-auto p-0">
+              <Link href="/owner/bookings">View All</Link>
+            </Button>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-slate-50">
               {isBookingsLoading ? (
-                <div className="flex justify-center p-20"><Loader2 className="animate-spin text-emerald-500" /></div>
-              ) : (processedBookings || []).length === 0 ? (
-                <div className="p-20 text-center text-slate-400">
-                  <Ticket className="h-10 w-10 mx-auto mb-4 opacity-10" />
-                  <p className="font-bold uppercase tracking-widest text-xs">No bookings yet</p>
-                </div>
-              ) : (processedBookings || []).slice(0, 4).map((booking) => (
-                <div key={booking.id} className="flex items-center justify-between p-8 hover:bg-slate-50/50 transition-all group">
-                  <div className="flex items-center gap-5">
-                    <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-black text-emerald-600 shadow-sm transition-transform group-hover:scale-110">
-                      {booking.userId.charAt(0).toUpperCase()}
-                    </div>
+                <div className="flex justify-center p-12"><Loader2 className="animate-spin text-slate-200" /></div>
+              ) : processedBookings.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 font-medium text-sm">No recent bookings found.</div>
+              ) : processedBookings.slice(0, 4).map((booking) => (
+                <div key={booking.id} className="p-6 flex items-center justify-between group hover:bg-slate-50 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-10 w-10 border border-slate-100 bg-emerald-50 rounded-full flex items-center justify-center">
+                      <AvatarFallback className="bg-emerald-50 text-emerald-600 font-bold text-xs">
+                        {booking.userId.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
                     <div>
-                      <p className="font-black text-slate-900 text-sm tracking-widest">#{booking.uniqueBookingId}</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-0.5">{new Date(booking.dateTime).toLocaleString()}</p>
+                      <p className="font-bold text-slate-900 text-sm">User {booking.userId.substring(0, 8)}</p>
+                      <p className="text-xs font-medium text-slate-400 mt-0.5">
+                        {stations?.find(s => s.id === booking.stationId)?.name || "Station"}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <Badge variant="outline" className="rounded-lg border-slate-100 text-slate-400 font-black text-[9px] uppercase px-3">{booking.type}</Badge>
-                    <div className="flex items-center gap-1.5">
-                      <div className={cn("h-1.5 w-1.5 rounded-full", booking.status === 'Completed' ? 'bg-slate-400' : 'bg-emerald-500')} />
-                      <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{booking.status}</p>
-                    </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-bold text-slate-400">{new Date(booking.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <Badge variant="secondary" className={cn(
+                      "mt-1.5 border-none text-[10px] px-3 font-bold uppercase tracking-wider",
+                      booking.status === 'Upcoming' ? "bg-emerald-50 text-emerald-600" :
+                      booking.status === 'Completed' ? "bg-blue-50 text-blue-600" :
+                      "bg-amber-50 text-amber-600"
+                    )}>
+                      {booking.status === 'Upcoming' ? 'Confirmed' : booking.status}
+                    </Badge>
                   </div>
                 </div>
               ))}
@@ -287,20 +156,66 @@ export default function OwnerDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm rounded-[2.5rem] bg-white flex flex-col justify-center items-center text-center p-10 relative overflow-hidden">
-           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500" />
-           <div className="bg-slate-50 h-24 w-24 rounded-[2.5rem] flex items-center justify-center mb-8 border border-slate-100 shadow-inner">
-             <Activity className="h-10 w-10 text-slate-200" />
-           </div>
-           <h3 className="text-2xl font-bold font-headline text-slate-900 mb-2">Station Status</h3>
-           <p className="text-slate-500 font-medium max-w-xs mb-8 leading-relaxed">All your charging points are working normally.</p>
-           <div className="flex items-center gap-2 px-6 py-2 bg-emerald-50 rounded-full border border-emerald-100">
-             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-             <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Everything is OK</span>
-           </div>
+        {/* Station Overview Section */}
+        <Card className="lg:col-span-8 border-none shadow-sm rounded-2xl bg-white overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between px-8 py-5 border-b border-slate-50">
+            <CardTitle className="text-lg font-bold text-slate-900">Station Overview</CardTitle>
+            <Button variant="link" asChild className="text-blue-600 font-bold text-sm h-auto p-0">
+              <Link href="/owner/stations">View All</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-50 text-slate-400">
+                    <th className="px-8 py-4 text-xs font-bold uppercase tracking-wider">Station Name</th>
+                    <th className="py-4 text-xs font-bold uppercase tracking-wider">Type</th>
+                    <th className="py-4 text-xs font-bold uppercase tracking-wider text-center">Total Slots</th>
+                    <th className="py-4 text-xs font-bold uppercase tracking-wider text-center">Available</th>
+                    <th className="py-4 text-xs font-bold uppercase tracking-wider text-center">Occupancy</th>
+                    <th className="px-8 py-4 text-xs font-bold uppercase tracking-wider text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {isStationsLoading ? (
+                    <tr><td colSpan={6} className="p-12 text-center"><Loader2 className="animate-spin text-slate-200 mx-auto" /></td></tr>
+                  ) : !stations || stations.length === 0 ? (
+                    <tr><td colSpan={6} className="p-12 text-center text-slate-400 font-medium">No stations registered yet.</td></tr>
+                  ) : stations.map((station) => (
+                    <tr key={station.id} className="group hover:bg-slate-50 transition-colors">
+                      <td className="px-8 py-5 font-bold text-slate-900 text-sm">{station.name}</td>
+                      <td className="py-5">
+                        <Badge className={cn(
+                          "border-none text-[10px] font-bold px-2.5",
+                          station.type === 'EV' ? "bg-emerald-50 text-emerald-600" :
+                          station.type === 'CNG' ? "bg-blue-50 text-blue-600" :
+                          "bg-purple-50 text-purple-600"
+                        )}>
+                          {station.type}
+                        </Badge>
+                      </td>
+                      <td className="py-5 text-center text-sm font-bold text-slate-600">{station.totalPoints || 10}</td>
+                      <td className="py-5 text-center text-sm font-bold text-slate-600">3</td>
+                      <td className="py-5 text-center">
+                        <span className="text-sm font-bold text-blue-600">70%</span>
+                      </td>
+                      <td className="px-8 py-5 text-right">
+                        <Badge className="bg-emerald-50 text-emerald-600 border-none text-[10px] font-bold px-3">Active</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
         </Card>
+      </div>
+
+      {/* Simple Footer */}
+      <div className="pt-12 text-center">
+        <p className="text-xs font-bold text-slate-400">© {new Date().getFullYear()} EV & CNG Station Booking System. All rights reserved.</p>
       </div>
     </div>
   )
 }
-
