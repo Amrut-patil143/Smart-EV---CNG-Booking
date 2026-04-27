@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useParams, useRouter } from 'next/navigation'
@@ -141,43 +140,43 @@ export default function StationDetailsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-7 space-y-8">
-            <div className="relative h-[450px] rounded-[3rem] overflow-hidden shadow-2xl group">
+            <div className="relative h-[300px] md:h-[450px] rounded-[2rem] md:rounded-[3rem] overflow-hidden shadow-2xl group">
               <img 
                 src={station.imageUrl || `https://picsum.photos/seed/${station.id}/1200/800`} 
                 alt={station.name}
                 className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-12 text-white">
-                <div className="flex gap-3 mb-6">
-                  <Badge className="bg-emerald-500 text-white border-none font-black px-5 py-2 uppercase tracking-widest text-[10px] shadow-lg">
+              <div className="absolute bottom-0 left-0 right-0 p-6 md:p-12 text-white">
+                <div className="flex gap-3 mb-4 md:mb-6">
+                  <Badge className="bg-emerald-500 text-white border-none font-black px-4 md:px-5 py-1.5 md:py-2 uppercase tracking-widest text-[9px] md:text-[10px] shadow-lg">
                     {station.type} UNIT
                   </Badge>
-                  <Badge variant="outline" className="text-white border-white/40 font-black px-5 py-2 uppercase tracking-widest text-[10px] backdrop-blur-md">
+                  <Badge variant="outline" className="text-white border-white/40 font-black px-4 md:px-5 py-1.5 md:py-2 uppercase tracking-widest text-[9px] md:text-[10px] backdrop-blur-md">
                     {station.status}
                   </Badge>
                 </div>
-                <h1 className="text-5xl font-bold font-headline mb-3 tracking-tighter leading-none">{station.name}</h1>
-                <p className="flex items-center text-white/80 font-medium text-lg">
-                  <MapPin className="mr-2 h-5 w-5 text-emerald-400" /> 
+                <h1 className="text-3xl md:text-5xl font-bold font-headline mb-2 md:mb-3 tracking-tighter leading-none">{station.name}</h1>
+                <p className="flex items-center text-white/80 font-medium text-base md:text-lg">
+                  <MapPin className="mr-2 h-4 w-4 md:h-5 md:w-5 text-emerald-400" /> 
                   {station.address}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
               {[
                 { label: 'Total Capacity', value: `${station.totalPoints} Units`, icon: station.type.includes('EV') ? Zap : Fuel, color: 'emerald' },
                 { label: 'Network Price', value: `₹${station.pricePerUnit}`, sub: '/unit', icon: Clock, color: 'emerald' },
                 { label: 'Platform Status', value: 'Verified', icon: ShieldCheck, color: 'emerald' }
               ].map((item, i) => (
                 <Card key={i} className="border-none shadow-sm bg-white rounded-[2rem] hover:shadow-md transition-shadow">
-                  <CardContent className="p-8 flex flex-col items-center text-center">
+                  <CardContent className="p-6 md:p-8 flex flex-col items-center text-center">
                     <div className="bg-slate-50 p-4 rounded-[1.5rem] mb-4 text-emerald-600">
-                      <item.icon className="h-7 w-7" />
+                      <item.icon className="h-6 w-6 md:h-7 md:w-7" />
                     </div>
                     <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2">{item.label}</p>
-                    <p className="text-2xl font-black text-slate-900 font-headline">
+                    <p className="text-xl md:text-2xl font-black text-slate-900 font-headline">
                       {item.value}
                       {item.sub && <span className="text-xs font-normal text-slate-400 ml-1">{item.sub}</span>}
                     </p>
@@ -187,19 +186,19 @@ export default function StationDetailsPage() {
             </div>
 
             <Card className="border-none shadow-sm rounded-[2.5rem] bg-white">
-              <CardHeader className="p-12 pb-6">
-                <CardTitle className="font-headline text-3xl font-black text-slate-900 tracking-tight">Station Intelligence</CardTitle>
-                <CardDescription className="text-slate-500 font-medium text-lg mt-2">
+              <CardHeader className="p-8 md:p-12 pb-4 md:pb-6">
+                <CardTitle className="font-headline text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Station Intelligence</CardTitle>
+                <CardDescription className="text-slate-500 font-medium text-base md:text-lg mt-2">
                   Premium {station.type === 'BOTH' ? 'hybrid fueling' : station.type} experience at {station.name}.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-12 pt-0 space-y-8">
-                <p className="text-slate-600 leading-relaxed text-lg">
+              <CardContent className="p-8 md:p-12 pt-0 space-y-6 md:space-y-8">
+                <p className="text-slate-600 leading-relaxed text-base md:text-lg">
                   This state-of-the-art facility provides reliable {station.type === 'BOTH' ? 'charging and CNG services' : station.type === 'EV' ? 'EV fast-charging' : 'high-pressure CNG'}. Our systems are monitored 24/7 for optimal energy delivery and safety compliance.
                 </p>
-                <div className="flex wrap gap-3">
+                <div className="flex wrap gap-2 md:gap-3">
                   {['Verified Equipment', '24/7 Security', 'Clean Amenities', 'High Speed', 'Easy Access', 'Maintenance History'].map(tag => (
-                    <Badge key={tag} variant="secondary" className="bg-slate-50 text-slate-500 border border-slate-100 font-bold px-5 py-2.5 rounded-2xl text-[11px] uppercase tracking-wider">
+                    <Badge key={tag} variant="secondary" className="bg-slate-50 text-slate-500 border border-slate-100 font-bold px-3 md:px-5 py-1.5 md:py-2.5 rounded-xl md:rounded-2xl text-[9px] md:text-[11px] uppercase tracking-wider">
                       {tag}
                     </Badge>
                   ))}
@@ -209,42 +208,42 @@ export default function StationDetailsPage() {
           </div>
 
           <div className="lg:col-span-5">
-            <Card className="sticky top-28 shadow-2xl border-none rounded-[3rem] bg-white overflow-hidden">
-              <CardHeader className="p-10 pb-6 bg-slate-50/50">
-                <CardTitle className="font-headline text-2xl font-black text-slate-900">Reserve Unit</CardTitle>
+            <Card className="sticky top-28 shadow-2xl border-none rounded-[2.5rem] md:rounded-[3rem] bg-white overflow-hidden">
+              <CardHeader className="p-8 md:p-10 pb-6 bg-slate-50/50">
+                <CardTitle className="font-headline text-xl md:text-2xl font-black text-slate-900">Reserve Unit</CardTitle>
                 <CardDescription className="font-medium text-slate-500">Configure your energy window below</CardDescription>
               </CardHeader>
-              <CardContent className="p-10 space-y-8">
+              <CardContent className="p-6 md:p-10 space-y-6 md:space-y-8">
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 1: Calendar Date</label>
+                  <div className="flex justify-between items-center px-1">
+                    <label className="text-[10px] md:text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Step 1: Calendar Date</label>
                     {date && (
                       <Badge className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px]">
                         {date.toLocaleDateString()}
                       </Badge>
                     )}
                   </div>
-                  <div className="border border-slate-100 rounded-[2rem] p-4 bg-slate-50/30 flex justify-center">
+                  <div className="border border-slate-100 rounded-[2rem] p-2 md:p-4 bg-slate-50/30 flex justify-center overflow-hidden">
                     <Calendar
                       mode="single"
                       selected={date}
                       onSelect={setDate}
-                      className="rounded-xl"
+                      className="rounded-xl w-full"
                       disabled={isDateDisabled}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 2: Available Slots</label>
+                  <div className="flex justify-between items-center px-1">
+                    <label className="text-[10px] md:text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Step 2: Available Slots</label>
                     {slot && (
                       <Badge className="bg-emerald-50 text-emerald-600 border-none font-black text-[10px]">
                         {slot}
                       </Badge>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-3">
                     {slots.map((s) => (
                       <Button
                         key={s}
@@ -252,7 +251,7 @@ export default function StationDetailsPage() {
                         size="sm"
                         onClick={() => setSlot(s)}
                         className={cn(
-                          "h-12 rounded-2xl font-bold transition-all border-slate-100 text-[11px]",
+                          "h-10 md:h-12 rounded-xl md:rounded-2xl font-bold transition-all border-slate-100 text-[10px] md:text-[11px]",
                           slot === s 
                             ? "bg-emerald-600 shadow-xl shadow-emerald-600/20 text-white border-transparent" 
                             : "text-slate-600 hover:bg-slate-50 hover:border-slate-200"
@@ -265,8 +264,8 @@ export default function StationDetailsPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Step 3: Select Vehicle</label>
+                  <div className="flex justify-between items-center px-1">
+                    <label className="text-[10px] md:text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Step 3: Select Vehicle</label>
                   </div>
                   {isVehiclesLoading ? (
                     <div className="flex justify-center h-12"><Loader2 className="animate-spin text-primary" /></div>
@@ -280,7 +279,7 @@ export default function StationDetailsPage() {
                     </div>
                   ) : (
                     <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
-                      <SelectTrigger className="h-14 rounded-2xl border-slate-200 bg-slate-50 px-6 font-bold shadow-inner">
+                      <SelectTrigger className="h-12 md:h-14 rounded-xl md:rounded-2xl border-slate-200 bg-slate-50 px-4 md:px-6 font-bold shadow-inner">
                         <SelectValue placeholder="Choose a vehicle" />
                       </SelectTrigger>
                       <SelectContent className="rounded-2xl">
@@ -297,17 +296,17 @@ export default function StationDetailsPage() {
                   )}
                 </div>
 
-                <div className="pt-10 border-t border-slate-100">
+                <div className="pt-6 md:pt-10 border-t border-slate-100">
                   {!date || !slot || !selectedVehicleId ? (
-                    <div className="mb-6 p-4 bg-amber-50 rounded-2xl flex items-center gap-3 border border-amber-100/50">
+                    <div className="mb-4 md:mb-6 p-4 bg-amber-50 rounded-2xl flex items-center gap-3 border border-amber-100/50">
                       <AlertCircle className="h-5 w-5 text-amber-500" />
-                      <p className="text-[11px] font-bold text-amber-600 uppercase tracking-tight">Complete steps 1, 2 & 3 to unlock reservation</p>
+                      <p className="text-[10px] md:text-[11px] font-bold text-amber-600 uppercase tracking-tight">Complete steps 1, 2 & 3 to unlock reservation</p>
                     </div>
                   ) : null}
 
                   <Button 
                     className={cn(
-                      "w-full h-18 text-xl font-black rounded-[1.5rem] transition-all duration-500 uppercase tracking-[0.15em]",
+                      "w-full h-14 md:h-18 text-lg md:text-xl font-black rounded-[1.25rem] md:rounded-[1.5rem] transition-all duration-500 uppercase tracking-[0.15em]",
                       !date || !slot || !selectedVehicleId
                         ? "bg-slate-100 text-slate-300 cursor-not-allowed" 
                         : "bg-[#0F172A] hover:bg-emerald-600 text-white shadow-2xl shadow-slate-900/20"
@@ -321,7 +320,7 @@ export default function StationDetailsPage() {
                       "Confirm Reservation"
                     )}
                   </Button>
-                  <p className="text-[10px] text-center text-slate-400 mt-6 font-bold uppercase tracking-widest opacity-60">
+                  <p className="text-[9px] md:text-[10px] text-center text-slate-400 mt-4 md:mt-6 font-bold uppercase tracking-widest opacity-60">
                     By confirming, you agree to our network usage and cancellation policy.
                   </p>
                 </div>
