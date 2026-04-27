@@ -36,7 +36,8 @@ export default function AdminLayout({
     }
   }, [mounted, user, isUserLoading, router]);
 
-  if (!mounted || isUserLoading || isAdminRoleLoading) {
+  // Combined check to ensure we wait for both auth and role verification
+  if (!mounted || isUserLoading || (user && isAdminRoleLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
@@ -65,9 +66,14 @@ export default function AdminLayout({
           You do not have the necessary permissions to access the System Controller. 
           Please contact the network administrator if you believe this is an error.
         </p>
-        <Button asChild className="rounded-xl h-12 px-8 font-bold">
-          <Link href="/">Return to Dashboard</Link>
-        </Button>
+        <div className="flex gap-4">
+          <Button asChild variant="outline" className="rounded-xl h-12 px-8 font-bold">
+            <Link href="/login">Switch Account</Link>
+          </Button>
+          <Button asChild className="rounded-xl h-12 px-8 font-bold bg-slate-900 text-white">
+            <Link href="/">Return Home</Link>
+          </Button>
+        </div>
       </div>
     );
   }

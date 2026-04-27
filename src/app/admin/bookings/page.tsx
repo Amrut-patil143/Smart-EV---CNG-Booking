@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -19,33 +18,30 @@ import {
   Loader2, 
   Ticket, 
   Building2, 
-  Calendar, 
-  Clock, 
-  MoreHorizontal,
-  ChevronRight,
-  AlertCircle
+  MoreHorizontal
 } from 'lucide-react'
 import { useState, useMemo } from 'react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, orderBy, where } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export default function AdminBookingsAuditPage() {
   const db = useFirestore();
+  const { user } = useUser();
   const [selectedStationId, setSelectedStationId] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // 1. Fetch all stations for the selector
+  // 1. Fetch all approved stations for the selector
   const stationsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return query(collection(db, 'stations'), where('approvalStatus', '==', 'approved'));
-  }, [db]);
+  }, [db, user]);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
 
-  // 2. Fetch bookings based on selection
+  // 2. Fetch bookings based on selection - strictly dependent on user auth
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     if (selectedStationId === 'all') {
       return query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
     }
@@ -54,7 +50,7 @@ export default function AdminBookingsAuditPage() {
       where('stationId', '==', selectedStationId),
       orderBy('createdAt', 'desc')
     );
-  }, [db, selectedStationId]);
+  }, [db, user, selectedStationId]);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
   const filteredBookings = useMemo(() => {

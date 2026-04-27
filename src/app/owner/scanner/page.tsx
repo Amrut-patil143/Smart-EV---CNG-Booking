@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -15,18 +14,18 @@ import {
   Zap, 
   Search, 
   Loader2, 
-  AlertCircle,
-  Cpu
+  AlertCircle
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
-import { useFirestore } from '@/firebase'
+import { useFirestore, useUser } from '@/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function ScannerPage() {
   const { toast } = useToast();
   const db = useFirestore();
+  const { user } = useUser();
   const [isScanning, setIsScanning] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [scannedResult, setScannedResult] = useState<any>(null);
@@ -63,18 +62,23 @@ export default function ScannerPage() {
   }, [isScanning, toast]);
 
   const handleValidate = async (idToSearch: string) => {
-    if (!db || !idToSearch) return;
+    if (!db || !idToSearch || !user) return;
     setIsValidating(true);
     try {
       const normalizedId = idToSearch.trim().toUpperCase();
-      const q = query(collection(db, 'bookings'), where('uniqueBookingId', '==', normalizedId));
+      // Added ownerId filter to query for strict security rule compliance
+      const q = query(
+        collection(db, 'bookings'), 
+        where('uniqueBookingId', '==', normalizedId),
+        where('ownerId', '==', user.uid)
+      );
       const querySnapshot = await getDocs(q);
       
       if (querySnapshot.empty) {
         toast({
           variant: "destructive",
           title: "Verification Failed",
-          description: `No active reservation found for ID: ${normalizedId}`
+          description: `No active reservation found for ID: ${normalizedId} at your stations.`
         });
       } else {
         const bookingDoc = querySnapshot.docs[0];
@@ -103,13 +107,11 @@ export default function ScannerPage() {
     if (!db || !scannedResult) return;
     setIsValidating(true);
     try {
-      // 1. Fetch Station capacity to see how many ports we have
       const stationDoc = await getDoc(doc(db, 'stations', scannedResult.stationId));
       if (!stationDoc.exists()) throw new Error("Station not found");
       
       const totalPoints = stationDoc.data().totalPoints || 1;
       
-      // 2. Fetch all currently Checked-in bookings for this station to find an empty port
       const q = query(
         collection(db, 'bookings'), 
         where('stationId', '==', scannedResult.stationId),
@@ -118,7 +120,6 @@ export default function ScannerPage() {
       const activeSessions = await getDocs(q);
       const occupiedPorts = activeSessions.docs.map(d => d.data().assignedPort);
       
-      // 3. Find first available port label (Unit 1, Unit 2...)
       let assignedPort = 'Unit 1';
       for (let i = 1; i <= totalPoints; i++) {
         const portLabel = `Unit ${i}`;
@@ -135,7 +136,6 @@ export default function ScannerPage() {
         updatedAt: serverTimestamp()
       });
 
-      // Create notification for user
       const userDoc = await getDoc(doc(db, 'users', scannedResult.userId));
       const userData = userDoc.data();
       const notificationId = doc(collection(db, 'users', scannedResult.userId, 'notifications')).id;

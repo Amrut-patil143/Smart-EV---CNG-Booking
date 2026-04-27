@@ -1,4 +1,3 @@
-
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -27,33 +26,34 @@ import {
   Cell
 } from 'recharts'
 import { useState, useMemo, useEffect } from 'react'
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase'
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, orderBy } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function AdminReportsPage() {
   const [mounted, setMounted] = useState(false);
   const db = useFirestore();
+  const { user } = useUser();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Fetching data for reporting
+  // Fetching data for reporting - strictly filtered by user auth availability
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
-  }, [db]);
+  }, [db, user]);
 
   const stationsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return collection(db, 'stations');
-  }, [db]);
+  }, [db, user]);
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return collection(db, 'users');
-  }, [db]);
+  }, [db, user]);
 
   const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
@@ -63,7 +63,6 @@ export default function AdminReportsPage() {
   const reportsData = useMemo(() => {
     if (!bookings || !stations || !users) return null;
 
-    // 1. Booking Status Distribution
     const statusCounts = bookings.reduce((acc: any, curr: any) => {
       const status = curr.status || 'Unknown';
       acc[status] = (acc[status] || 0) + 1;
@@ -72,12 +71,11 @@ export default function AdminReportsPage() {
 
     const pieData = Object.entries(statusCounts).map(([name, value]) => ({ name, value }));
 
-    // 2. Estimated Revenue (Sum of all completed/upcoming bookings * price)
     const estimatedRevenue = bookings.reduce((acc: number, b: any) => {
       if (b.status === 'Completed' || b.status === 'Upcoming') {
         const station = stations.find(s => s.id === b.stationId);
         const price = station?.pricePerUnit || 20;
-        return acc + (price * 12); // Assuming 12 units per booking for estimate
+        return acc + (price * 12); 
       }
       return acc;
     }, 0);
