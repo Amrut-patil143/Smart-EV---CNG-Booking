@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -26,8 +27,8 @@ import {
   Cell
 } from 'recharts'
 import { useState, useMemo, useEffect } from 'react'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, orderBy } from 'firebase/firestore'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, orderBy, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function AdminReportsPage() {
@@ -39,31 +40,44 @@ export default function AdminReportsPage() {
     setMounted(true);
   }, []);
 
-  // Fetching data for reporting - strictly filtered by user auth availability
-  const bookingsQuery = useMemoFirebase(() => {
+  // Redundant role verification
+  const adminRoleRef = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
+    return doc(db, 'user_roles_admins', user.uid);
   }, [db, user]);
+  const { data: adminRole, isLoading: isAdminCheckLoading } = useDoc(adminRoleRef);
+
+  // Fetching data - Removed orderBy from queries to prevent composite index requirements
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db || !user || !adminRole) return null;
+    return collection(db, 'bookings');
+  }, [db, user, adminRole]);
 
   const stationsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     return collection(db, 'stations');
-  }, [db, user]);
+  }, [db, user, adminRole]);
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     return collection(db, 'users');
-  }, [db, user]);
+  }, [db, user, adminRole]);
 
   const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
   const { data: users, isLoading: isUsersLoading } = useCollection(usersQuery);
 
-  // Derived Analytics
+  // Derived Analytics + In-Memory Sorting
   const reportsData = useMemo(() => {
     if (!bookings || !stations || !users) return null;
 
-    const statusCounts = bookings.reduce((acc: any, curr: any) => {
+    const sortedBookings = [...bookings].sort((a, b) => {
+      const dateA = a.createdAt?.seconds || 0;
+      const dateB = b.createdAt?.seconds || 0;
+      return dateB - dateA;
+    });
+
+    const statusCounts = sortedBookings.reduce((acc: any, curr: any) => {
       const status = curr.status || 'Unknown';
       acc[status] = (acc[status] || 0) + 1;
       return acc;
@@ -71,7 +85,7 @@ export default function AdminReportsPage() {
 
     const pieData = Object.entries(statusCounts).map(([name, value]) => ({ name, value }));
 
-    const estimatedRevenue = bookings.reduce((acc: number, b: any) => {
+    const estimatedRevenue = sortedBookings.reduce((acc: number, b: any) => {
       if (b.status === 'Completed' || b.status === 'Upcoming') {
         const station = stations.find(s => s.id === b.stationId);
         const price = station?.pricePerUnit || 20;
@@ -80,12 +94,12 @@ export default function AdminReportsPage() {
       return acc;
     }, 0);
 
-    return { pieData, estimatedRevenue };
+    return { pieData, estimatedRevenue, sortedBookings };
   }, [bookings, stations, users]);
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
-  if (!mounted || isBookingsLoading || isStationsLoading || isUsersLoading) {
+  if (!mounted || isAdminCheckLoading || isBookingsLoading || isStationsLoading || isUsersLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-blue-500" />

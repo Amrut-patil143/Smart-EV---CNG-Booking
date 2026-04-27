@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -30,9 +31,9 @@ import {
   BarChart,
   Bar
 } from 'recharts'
-import { useState, useEffect } from 'react'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, limit, orderBy } from 'firebase/firestore'
+import { useState, useEffect, useMemo } from 'react'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, limit, orderBy, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 const bookingsTrend = [
@@ -70,34 +71,55 @@ export default function AdminDashboardPage() {
     setMounted(true);
   }, []);
 
-  const usersQuery = useMemoFirebase(() => {
+  // Redundant role verification for safe query construction
+  const adminRoleRef = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return collection(db, 'users');
+    return doc(db, 'user_roles_admins', user.uid);
   }, [db, user]);
+  const { data: adminRole, isLoading: isAdminCheckLoading } = useDoc(adminRoleRef);
+
+  const usersQuery = useMemoFirebase(() => {
+    if (!db || !user || !adminRole) return null;
+    return collection(db, 'users');
+  }, [db, user, adminRole]);
 
   const stationsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     return collection(db, 'stations');
-  }, [db, user]);
+  }, [db, user, adminRole]);
 
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     return collection(db, 'bookings');
-  }, [db, user]);
+  }, [db, user, adminRole]);
 
-  const { data: users } = useCollection(usersQuery);
-  const { data: stations } = useCollection(stationsQuery);
-  const { data: bookings } = useCollection(bookingsQuery);
+  const { data: users, isLoading: isUsersLoading } = useCollection(usersQuery);
+  const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+  const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
+  // In-memory sort for recent bookings
+  const recentBookings = useMemo(() => {
+    if (!allBookings) return [];
+    return [...allBookings].sort((a, b) => {
+      const dateA = a.createdAt?.seconds || 0;
+      const dateB = b.createdAt?.seconds || 0;
+      return dateB - dateA;
+    }).slice(0, 3);
+  }, [allBookings]);
 
   const stats = [
     { title: "Total Users", value: users?.length || "...", icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
     { title: "Station Owners", value: users?.filter(u => u.role === 'station_owner').length || "...", icon: UserCheck, color: "text-emerald-500", bg: "bg-emerald-50" },
     { title: "Total Stations", value: stations?.length || "...", icon: MapPin, color: "text-purple-500", bg: "bg-purple-50" },
-    { title: "Total Bookings", value: bookings?.length || "...", icon: Ticket, color: "text-orange-500", bg: "bg-orange-50" },
+    { title: "Total Bookings", value: allBookings?.length || "...", icon: Ticket, color: "text-orange-500", bg: "bg-orange-50" },
     { title: "Total Earnings", value: "₹2,45,680", sub: "+18.7% from last week", icon: DollarSign, color: "text-blue-600", bg: "bg-blue-100" },
   ];
 
-  if (!mounted) return null;
+  if (!mounted || isAdminCheckLoading) return (
+     <div className="flex items-center justify-center p-20">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
+     </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -216,7 +238,9 @@ export default function AdminDashboardPage() {
         <Card className="border-none shadow-sm rounded-xl overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-sm font-bold">Recent Bookings</CardTitle>
-            <Button variant="ghost" size="sm" className="text-xs font-bold text-blue-600">View All</Button>
+            <Button variant="ghost" size="sm" asChild className="text-xs font-bold text-blue-600 cursor-pointer">
+              <a href="/admin/bookings">View All</a>
+            </Button>
           </CardHeader>
           <CardContent className="p-0">
              <div className="overflow-x-auto">
@@ -224,24 +248,22 @@ export default function AdminDashboardPage() {
                  <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
                    <tr>
                      <th className="px-6 py-4">Booking ID</th>
-                     <th className="px-6 py-4">User</th>
-                     <th className="px-6 py-4">Station</th>
+                     <th className="px-6 py-4">User ID</th>
                      <th className="px-6 py-4">Status</th>
                      <th className="px-6 py-4 text-right">Actions</th>
                    </tr>
                  </thead>
                  <tbody className="divide-y border-t">
-                   {[
-                     { id: '#BK1025', user: 'Aman Singh', station: 'Green Valley Station', status: 'Checked-in', color: 'bg-blue-100 text-blue-600' },
-                     { id: '#BK1024', user: 'Ravi Kumar', station: 'City Center Station', status: 'Confirmed', color: 'bg-emerald-100 text-emerald-600' },
-                     { id: '#BK1023', user: 'Priya Sharma', station: 'Highway Hub Station', status: 'Upcoming', color: 'bg-orange-100 text-orange-600' },
-                   ].map((b, i) => (
-                     <tr key={i} className="hover:bg-slate-50 transition-colors">
-                       <td className="px-6 py-4 font-bold text-xs">{b.id}</td>
-                       <td className="px-6 py-4 font-medium">{b.user}</td>
-                       <td className="px-6 py-4 text-slate-500 text-xs">{b.station}</td>
+                   {isBookingsLoading ? (
+                      <tr><td colSpan={4} className="p-10 text-center text-slate-300"><Loader2 className="animate-spin h-5 w-5 mx-auto" /></td></tr>
+                   ) : recentBookings.length === 0 ? (
+                      <tr><td colSpan={4} className="p-10 text-center text-slate-300">No recent reservations</td></tr>
+                   ) : recentBookings.map((b) => (
+                     <tr key={b.id} className="hover:bg-slate-50 transition-colors">
+                       <td className="px-6 py-4 font-bold text-xs">#{b.uniqueBookingId || b.id.substring(0,6)}</td>
+                       <td className="px-6 py-4 font-medium text-xs text-slate-500">{b.userId?.substring(0,8)}...</td>
                        <td className="px-6 py-4">
-                         <Badge className={cn("rounded-md border-none text-[9px] font-black uppercase", b.color)}>{b.status}</Badge>
+                         <Badge variant="outline" className="rounded-md border-slate-100 text-[9px] font-black uppercase">{b.status}</Badge>
                        </td>
                        <td className="px-6 py-4 text-right">
                          <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -256,39 +278,40 @@ export default function AdminDashboardPage() {
 
         <Card className="border-none shadow-sm rounded-xl overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-bold">Recent Station Owners</CardTitle>
-            <Button variant="ghost" size="sm" className="text-xs font-bold text-blue-600">View All</Button>
+            <CardTitle className="text-sm font-bold">Station Network</CardTitle>
+            <Button variant="ghost" size="sm" asChild className="text-xs font-bold text-blue-600 cursor-pointer">
+              <a href="/admin/stations">View All</a>
+            </Button>
           </CardHeader>
           <CardContent className="p-0">
              <div className="overflow-x-auto">
                <table className="w-full text-left text-sm">
                  <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
                    <tr>
-                     <th className="px-6 py-4">Owner</th>
-                     <th className="px-6 py-4">Stations</th>
+                     <th className="px-6 py-4">Station</th>
+                     <th className="px-6 py-4">Type</th>
                      <th className="px-6 py-4">Status</th>
                      <th className="px-6 py-4 text-right">Actions</th>
                    </tr>
                  </thead>
                  <tbody className="divide-y border-t">
-                   {[
-                     { name: 'Rohan Verma', email: 'rohan@example.com', count: 3, status: 'Active', color: 'bg-emerald-100 text-emerald-600' },
-                     { name: 'Sandeep Yadav', email: 'sandeep@example.com', count: 2, status: 'Active', color: 'bg-emerald-100 text-emerald-600' },
-                     { name: 'Ankit Sharma', email: 'ankit@example.com', count: 1, status: 'Pending', color: 'bg-orange-100 text-orange-600' },
-                   ].map((o, i) => (
-                     <tr key={i} className="hover:bg-slate-50 transition-colors">
+                   {isStationsLoading ? (
+                      <tr><td colSpan={4} className="p-10 text-center text-slate-300"><Loader2 className="animate-spin h-5 w-5 mx-auto" /></td></tr>
+                   ) : (stations || []).slice(0, 3).map((s) => (
+                     <tr key={s.id} className="hover:bg-slate-50 transition-colors">
                        <td className="px-6 py-4">
                          <div className="flex items-center gap-3">
-                           <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs">{o.name.charAt(0)}</div>
-                           <div>
-                             <p className="font-bold text-xs">{o.name}</p>
-                             <p className="text-[10px] text-slate-400">{o.email}</p>
+                           <div className="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-xs uppercase overflow-hidden">
+                             <img src={s.imageUrl || `https://picsum.photos/seed/${s.id}/100/100`} className="object-cover w-full h-full" alt="" />
                            </div>
+                           <p className="font-bold text-xs truncate max-w-[120px]">{s.name}</p>
                          </div>
                        </td>
-                       <td className="px-6 py-4 font-black text-xs">{o.count}</td>
+                       <td className="px-6 py-4 font-black text-xs text-slate-400">{s.type}</td>
                        <td className="px-6 py-4">
-                         <Badge className={cn("rounded-md border-none text-[9px] font-black uppercase", o.color)}>{o.status}</Badge>
+                         <Badge className={cn("rounded-md border-none text-[9px] font-black uppercase px-2 py-0.5", s.approvalStatus === 'approved' ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-600")}>
+                           {s.approvalStatus}
+                         </Badge>
                        </td>
                        <td className="px-6 py-4 text-right">
                          <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>

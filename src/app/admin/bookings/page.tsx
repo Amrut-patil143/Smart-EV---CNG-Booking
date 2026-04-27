@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -20,9 +21,9 @@ import {
   Building2, 
   MoreHorizontal
 } from 'lucide-react'
-import { useState, useMemo } from 'react'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, orderBy, where } from 'firebase/firestore'
+import { useState, useMemo, useEffect } from 'react'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, where, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -32,34 +33,50 @@ export default function AdminBookingsAuditPage() {
   const [selectedStationId, setSelectedStationId] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Redundant admin check inside the component for safety
+  const adminRoleRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'user_roles_admins', user.uid);
+  }, [db, user]);
+  const { data: adminRole, isLoading: isAdminCheckLoading } = useDoc(adminRoleRef);
+
   // 1. Fetch all approved stations for the selector
   const stationsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     return query(collection(db, 'stations'), where('approvalStatus', '==', 'approved'));
-  }, [db, user]);
+  }, [db, user, adminRole]);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
 
-  // 2. Fetch bookings based on selection - strictly dependent on user auth
+  // 2. Fetch bookings - Removed orderBy to avoid composite index requirement
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !adminRole) return null;
     if (selectedStationId === 'all') {
-      return query(collection(db, 'bookings'), orderBy('createdAt', 'desc'));
+      return collection(db, 'bookings');
     }
     return query(
       collection(db, 'bookings'), 
-      where('stationId', '==', selectedStationId),
-      orderBy('createdAt', 'desc')
+      where('stationId', '==', selectedStationId)
     );
-  }, [db, user, selectedStationId]);
+  }, [db, user, adminRole, selectedStationId]);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
+  // 3. Process data in memory (Filter + Sort)
   const filteredBookings = useMemo(() => {
     if (!allBookings) return [];
-    return allBookings.filter(b => {
+    
+    // Filter
+    const results = allBookings.filter(b => {
       const bId = b.uniqueBookingId?.toLowerCase() || '';
       const uId = b.userId?.toLowerCase() || '';
       const term = searchTerm.toLowerCase();
       return bId.includes(term) || uId.includes(term);
+    });
+
+    // Sort in memory by createdAt desc
+    return results.sort((a, b) => {
+      const dateA = a.createdAt?.seconds || 0;
+      const dateB = b.createdAt?.seconds || 0;
+      return dateB - dateA;
     });
   }, [allBookings, searchTerm]);
 
@@ -92,6 +109,14 @@ export default function AdminBookingsAuditPage() {
       return 'N/A';
     }
   };
+
+  if (isAdminCheckLoading) {
+    return (
+      <div className="flex items-center justify-center p-20">
+        <Loader2 className="h-8 w-8 animate-spin text-slate-300" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

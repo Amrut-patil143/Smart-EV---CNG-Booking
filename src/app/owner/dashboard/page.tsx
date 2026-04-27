@@ -27,12 +27,12 @@ import {
   Tooltip as ChartTooltip, 
   ResponsiveContainer 
 } from 'recharts'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { predictStationDemand } from '@/ai/flows/station-demand-prediction-flow'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, orderBy, limit } from 'firebase/firestore'
+import { collection, query, where, limit } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 const chartData = [
@@ -57,23 +57,32 @@ export default function OwnerDashboardPage() {
     setMounted(true);
   }, []);
 
+  // Removed orderBy to avoid composite index requirement (Missing index error masks as Permission Error)
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
       collection(db, 'bookings'), 
-      where('ownerId', '==', user.uid),
-      orderBy('createdAt', 'desc'),
-      limit(10)
+      where('ownerId', '==', user.uid)
     );
   }, [db, user]);
 
-  const { data: bookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+  const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
+
+  // Process and sort in memory
+  const processedBookings = useMemo(() => {
+    if (!allBookings) return [];
+    return [...allBookings].sort((a, b) => {
+      const dateA = a.createdAt?.seconds || 0;
+      const dateB = b.createdAt?.seconds || 0;
+      return dateB - dateA;
+    });
+  }, [allBookings]);
 
   const stats = [
-    { title: "Network Reservations", value: bookings?.length?.toString() || "0", icon: Ticket, sub: "Total volume", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
+    { title: "Network Reservations", value: processedBookings?.length?.toString() || "0", icon: Ticket, sub: "Total volume", trend: "+12.5%", color: "text-emerald-600", bg: "bg-emerald-50" },
     { title: "Active Hardware", value: "3", icon: Activity, sub: "Units online", trend: "Stable", color: "text-blue-600", bg: "bg-blue-50" },
     { title: "Grid Status", value: "Optimal", icon: Zap, sub: "All nodes nominal", trend: "100%", color: "text-amber-600", bg: "bg-amber-50" },
-    { title: "Yield (Est.)", value: `₹${((bookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Gross network revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
+    { title: "Yield (Est.)", value: `₹${((processedBookings?.length || 0) * 12 * 45).toLocaleString()}`, icon: DollarSign, sub: "Gross network revenue", trend: "+8.2%", color: "text-indigo-600", bg: "bg-indigo-50" },
   ];
 
   const handleAiPrediction = async () => {
@@ -83,7 +92,7 @@ export default function OwnerDashboardPage() {
         stationId: 'active-network',
         stationType: 'BOTH',
         currentCapacity: 12,
-        historicalBookings: (bookings || []).slice(0, 5).map(b => ({
+        historicalBookings: (processedBookings || []).slice(0, 5).map(b => ({
           dateTime: b.dateTime,
           type: b.type,
           status: b.status
@@ -257,12 +266,12 @@ export default function OwnerDashboardPage() {
             <div className="divide-y divide-slate-50">
               {isBookingsLoading ? (
                 <div className="flex justify-center p-20"><Loader2 className="animate-spin text-emerald-500" /></div>
-              ) : (bookings || []).length === 0 ? (
+              ) : (processedBookings || []).length === 0 ? (
                 <div className="p-20 text-center text-slate-400">
                   <Ticket className="h-10 w-10 mx-auto mb-4 opacity-10" />
                   <p className="font-bold uppercase tracking-widest text-xs">No active registry entries</p>
                 </div>
-              ) : (bookings || []).slice(0, 4).map((booking) => (
+              ) : (processedBookings || []).slice(0, 4).map((booking) => (
                 <div key={booking.id} className="flex items-center justify-between p-8 hover:bg-slate-50/50 transition-all group">
                   <div className="flex items-center gap-5">
                     <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-black text-emerald-600 shadow-sm transition-transform group-hover:scale-110">
@@ -302,4 +311,3 @@ export default function OwnerDashboardPage() {
     </div>
   )
 }
-
