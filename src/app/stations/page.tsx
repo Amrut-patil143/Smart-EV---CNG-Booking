@@ -7,19 +7,25 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon } from 'lucide-react'
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where } from 'firebase/firestore'
+import { calculateDistance } from '@/lib/utils'
 
-export default function StationsListPage() {
+function StationsListContent() {
   const db = useFirestore();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isUserLoading } = useUser();
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'EV' | 'CNG'>('ALL');
+
+  const userLat = searchParams.get('lat');
+  const userLng = searchParams.get('lng');
+  const maxDist = searchParams.get('maxDist');
 
   useEffect(() => {
     setMounted(true);
@@ -50,7 +56,14 @@ export default function StationsListPage() {
     const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           s.address.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'ALL' || s.type === filterType || s.type === 'BOTH';
-    return matchesSearch && matchesType;
+    
+    let matchesProximity = true;
+    if (userLat && userLng && maxDist) {
+      const dist = calculateDistance(Number(userLat), Number(userLng), s.latitude, s.longitude);
+      matchesProximity = dist <= Number(maxDist);
+    }
+
+    return matchesSearch && matchesType && matchesProximity;
   });
 
   return (
@@ -61,7 +74,9 @@ export default function StationsListPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <h1 className="text-3xl font-bold font-headline text-slate-900">Energy Stations</h1>
-              <p className="text-slate-500">Find and book the nearest available charging or fueling point</p>
+              <p className="text-slate-500">
+                {userLat && userLng ? `Showing hubs within ${maxDist}km of your location` : 'Find and book the nearest available charging or fueling point'}
+              </p>
             </div>
             <div className="flex items-center gap-2 w-full md:w-auto">
               <div className="relative flex-1 md:w-80">
@@ -73,9 +88,15 @@ export default function StationsListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <Button variant="outline" className="rounded-xl">
-                <Filter className="h-4 w-4" />
-              </Button>
+              {userLat && (
+                <Button 
+                  variant="outline" 
+                  className="rounded-xl border-emerald-200 text-emerald-600 bg-emerald-50"
+                  onClick={() => router.push('/stations')}
+                >
+                  Clear Nearby
+                </Button>
+              )}
             </div>
           </div>
 
@@ -101,6 +122,7 @@ export default function StationsListPage() {
             <div className="bg-white p-20 rounded-[3rem] text-center border-2 border-dashed border-slate-100">
                <MapPin className="h-12 w-12 text-slate-200 mx-auto mb-4" />
                <p className="text-slate-500 font-bold">No approved stations matching your criteria.</p>
+               {userLat && <Button onClick={() => router.push('/stations')} variant="link" className="mt-2 text-emerald-600 font-bold">Show global network</Button>}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -147,5 +169,13 @@ export default function StationsListPage() {
         </div>
       </main>
     </div>
+  )
+}
+
+export default function StationsListPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>}>
+      <StationsListContent />
+    </Suspense>
   )
 }

@@ -23,12 +23,15 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where, limit } from 'firebase/firestore'
+import { useToast } from '@/hooks/use-toast'
 
 export default function UserDashboard() {
   const [mounted, setMounted] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const router = useRouter();
   const db = useFirestore();
   const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
 
   useEffect(() => {
     setMounted(true);
@@ -50,6 +53,33 @@ export default function UserDashboard() {
   }, [db]);
 
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
+
+  const handleFindNearest = () => {
+    if (!navigator.geolocation) {
+      toast({
+        variant: "destructive",
+        title: "Geolocation Error",
+        description: "Your browser doesn't support location services."
+      });
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocating(false);
+        router.push(`/stations?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}&maxDist=60`);
+      },
+      (err) => {
+        setIsLocating(false);
+        toast({
+          variant: "destructive",
+          title: "Access Restricted",
+          description: "Please allow location permissions to find nearby hubs."
+        });
+      }
+    );
+  };
 
   if (!mounted || isUserLoading || !user) {
     return (
@@ -85,11 +115,14 @@ export default function UserDashboard() {
             <p className="text-blue-50 text-lg max-w-xl mb-8 opacity-90">
               Your network is ready. Explore approved high-speed energy stations near you.
             </p>
-            <Button size="lg" className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" suppressHydrationWarning asChild>
-              <Link href="/stations">
-                <Navigation className="mr-2 h-5 w-5" />
-                Find Nearest
-              </Link>
+            <Button 
+              size="lg" 
+              className="rounded-xl bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 shadow-xl" 
+              onClick={handleFindNearest}
+              disabled={isLocating}
+            >
+              {isLocating ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Navigation className="mr-2 h-5 w-5" />}
+              Find Nearest
             </Button>
           </div>
         </section>

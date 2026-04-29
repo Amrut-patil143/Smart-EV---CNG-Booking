@@ -28,6 +28,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
+import { errorEmitter } from '@/firebase/error-emitter'
+import { FirestorePermissionError } from '@/firebase/errors'
 
 const LocationPickerMap = dynamic(
   () => import('./location-picker-map'),
@@ -170,16 +172,22 @@ export default function OwnerStationsPage() {
     );
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (!db) return;
     if (!confirm("Are you sure you want to decommission this station node? This cannot be undone.")) return;
     
-    try {
-      await deleteDoc(doc(db, 'stations', id));
-      toast({ title: "Station Decommissioned" });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Error", description: "Operation failed." });
-    }
+    const docRef = doc(db, 'stations', id);
+    deleteDoc(docRef)
+      .then(() => {
+        toast({ title: "Station Decommissioned" });
+      })
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   };
 
   return (
