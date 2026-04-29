@@ -15,7 +15,12 @@ import {
   Zap, 
   Search, 
   Loader2, 
-  AlertCircle
+  AlertCircle,
+  Calendar,
+  Clock,
+  CreditCard,
+  ShieldCheck,
+  ChevronRight
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
@@ -67,7 +72,6 @@ export default function ScannerPage() {
     setIsValidating(true);
     try {
       const normalizedId = idToSearch.trim().toUpperCase();
-      // Added ownerId filter to query for strict security rule compliance
       const q = query(
         collection(db, 'bookings'), 
         where('uniqueBookingId', '==', normalizedId),
@@ -167,22 +171,34 @@ export default function ScannerPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-12 animate-in fade-in duration-700">
-      <div className="text-center">
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <Scan className="h-6 w-6 text-emerald-500" />
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Security Terminal</span>
+    <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in duration-700">
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <ShieldCheck className="h-5 w-5 text-emerald-500" />
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Secure Access Portal</span>
+          </div>
+          <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Identity Validator</h1>
         </div>
-        <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Identity Validator</h1>
-        <p className="text-slate-500 mt-2 text-lg">Verify customer access passes and assign available units.</p>
+        <div className="flex gap-2">
+          {!isScanning && !scannedResult && (
+            <Button 
+              size="lg" 
+              className="rounded-2xl px-8 h-14 font-black uppercase tracking-widest text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-500/20"
+              onClick={() => setIsScanning(true)}
+            >
+              <Scan className="mr-2 h-5 w-5" /> Start Optical Scanner
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
-        <div className="lg:col-span-3 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8">
           <Card className="overflow-hidden border-none shadow-2xl rounded-[2.5rem] bg-white">
             <CardContent className="p-0">
               {isScanning ? (
-                <div className="aspect-square bg-slate-950 flex flex-col items-center justify-center relative group">
+                <div className="aspect-video lg:aspect-square bg-slate-950 flex flex-col items-center justify-center relative group">
                   <video 
                     ref={videoRef} 
                     className="w-full h-full object-cover opacity-80" 
@@ -195,7 +211,7 @@ export default function ScannerPage() {
                   
                   <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
                     <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[10px] font-black text-white uppercase tracking-widest">Live Feed</span>
+                    <span className="text-[10px] font-black text-white uppercase tracking-widest">Live Security Feed</span>
                   </div>
 
                   <Button 
@@ -210,86 +226,139 @@ export default function ScannerPage() {
                   {hasCameraPermission === false && (
                     <div className="absolute inset-0 bg-slate-900/95 backdrop-blur-xl p-10 flex flex-col items-center justify-center text-center gap-4">
                       <AlertCircle className="h-12 w-12 text-red-500" />
-                      <p className="text-white font-bold">Camera Access Required</p>
-                      <p className="text-slate-400 text-sm">Please allow hardware access in your browser to use the optical scanner.</p>
-                      <Button onClick={() => setIsScanning(false)} variant="outline" className="text-white border-white/20 rounded-xl">Back</Button>
+                      <p className="text-white font-bold">Hardware Access Required</p>
+                      <p className="text-slate-400 text-sm">Please enable camera permissions to use the optical scanner.</p>
+                      <Button onClick={() => setIsScanning(false)} variant="outline" className="text-white border-white/20 rounded-xl">Dismiss</Button>
                     </div>
                   )}
                 </div>
               ) : scannedResult ? (
-                <div className="p-10 space-y-10 animate-in zoom-in-95 duration-500">
-                  <div className="flex flex-col items-center text-center">
-                    <div className="h-24 w-24 bg-emerald-50 rounded-[2rem] flex items-center justify-center mb-6 shadow-inner">
-                      <CheckCircle2 className="h-12 w-12 text-emerald-600" />
-                    </div>
-                    <h2 className="text-3xl font-bold font-headline tracking-tight text-slate-900">Access Authorized</h2>
-                    <Badge className="mt-3 bg-emerald-500 text-white border-none font-black text-[10px] px-4 py-1 tracking-widest uppercase">Validated Match</Badge>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-6">
-                    <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100">
-                      <div className="h-14 w-14 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-slate-100">
-                        <User className="h-6 w-6 text-emerald-600" />
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Energy Consumer</p>
-                        <p className="font-bold text-lg text-slate-900 truncate">System User: {scannedResult.userId.substring(0, 8)}</p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-6">
-                      <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100">
-                        <div className="h-14 w-14 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-slate-100">
-                          <Zap className="h-6 w-6 text-emerald-600" />
+                <div className="animate-in slide-in-from-bottom-5 duration-500">
+                  <div className="p-8 lg:p-12 border-b border-slate-50 bg-emerald-50/30">
+                    <div className="flex justify-between items-start">
+                      <div className="flex items-center gap-5">
+                        <div className="h-16 w-16 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                          <CheckCircle2 className="h-8 w-8 text-white" />
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Resource</p>
-                          <p className="font-bold text-lg text-slate-900">{scannedResult.type}</p>
+                          <h2 className="text-3xl font-bold font-headline tracking-tight text-slate-900 leading-tight">Identity Verified</h2>
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Active Network Match</span>
+                          </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100">
-                        <div className="h-14 w-14 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-slate-100">
-                          <Ticket className="h-6 w-6 text-emerald-600" />
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Network ID</p>
-                          <p className="font-bold text-lg text-slate-900 tracking-tighter">{scannedResult.uniqueBookingId}</p>
-                        </div>
-                      </div>
+                      <Badge className="bg-slate-900 text-white border-none font-black text-[10px] px-4 py-2 tracking-widest uppercase rounded-xl">
+                        {scannedResult.status}
+                      </Badge>
                     </div>
                   </div>
 
-                  <div className="flex gap-4 pt-4">
-                    <Button 
-                      variant="ghost" 
-                      className="flex-1 rounded-2xl h-14 font-black uppercase tracking-widest text-[10px] text-slate-400 hover:text-slate-600 hover:bg-slate-50" 
-                      onClick={() => setScannedResult(null)}
-                      disabled={isValidating}
-                    >
-                      Dismiss
-                    </Button>
-                    <Button 
-                      className="flex-1 rounded-2xl h-14 text-sm font-black uppercase tracking-[0.2em] bg-[#0F172A] hover:bg-emerald-600 text-white shadow-xl shadow-slate-900/10 transition-all" 
-                      onClick={handleCheckIn}
-                      disabled={isValidating}
-                    >
-                      {isValidating ? <Loader2 className="animate-spin" /> : "Auto-Assign Unit & Check-In"}
-                    </Button>
+                  <div className="p-8 lg:p-12 space-y-12">
+                    <section className="space-y-6">
+                      <div className="flex items-center gap-2">
+                        <Ticket className="h-4 w-4 text-slate-300" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Booking Summary</span>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <User className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Consumer Identity</p>
+                            <p className="font-bold text-slate-900 truncate">User {scannedResult.userId.substring(0, 8)}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <Zap className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Energy Resource</p>
+                            <p className="font-bold text-slate-900">{scannedResult.type} Station</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <Calendar className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Schedule</p>
+                            <p className="font-bold text-slate-900">{new Date(scannedResult.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} • {new Date(scannedResult.dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <Ticket className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Network ID</p>
+                            <p className="font-bold text-slate-900 tracking-tighter">{scannedResult.uniqueBookingId}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="space-y-6">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4 text-slate-300" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Financial Clearance</span>
+                      </div>
+                      <div className="p-6 bg-slate-900 rounded-[1.5rem] text-white flex items-center justify-between">
+                         <div className="flex items-center gap-4">
+                           <div className={cn("h-10 w-10 rounded-full flex items-center justify-center", scannedResult.isPrepaid ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400")}>
+                             {scannedResult.isPrepaid ? <CheckCircle2 className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+                           </div>
+                           <div>
+                             <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Settlement Status</p>
+                             <p className="font-bold text-lg">{scannedResult.isPrepaid ? "Prepaid Verified" : "Postpaid Settlement"}</p>
+                           </div>
+                         </div>
+                         <div className="text-right">
+                           <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Estimated Yield</p>
+                           <p className="text-2xl font-black font-headline">₹{(scannedResult.amountDue || 240).toFixed(2)}</p>
+                         </div>
+                      </div>
+                    </section>
+
+                    <div className="flex gap-4 pt-4 border-t border-slate-50">
+                      <Button 
+                        variant="ghost" 
+                        className="flex-1 rounded-2xl h-16 font-black uppercase tracking-widest text-[10px] text-slate-400 hover:text-slate-600 hover:bg-slate-50" 
+                        onClick={() => setScannedResult(null)}
+                        disabled={isValidating}
+                      >
+                        Dismiss Pass
+                      </Button>
+                      <Button 
+                        className="flex-2 rounded-2xl h-16 text-sm font-black uppercase tracking-[0.2em] bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl shadow-emerald-600/20 transition-all" 
+                        onClick={handleCheckIn}
+                        disabled={isValidating}
+                      >
+                        {isValidating ? <Loader2 className="animate-spin h-5 w-5" /> : "Deploy Unit & Check-In"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ) : (
-                <div className="aspect-square bg-slate-50 flex flex-col items-center justify-center p-12">
-                  <div className="w-56 h-56 bg-white rounded-[3rem] shadow-2xl flex items-center justify-center mb-10 border-4 border-dashed border-emerald-500/20 group relative overflow-hidden">
+                <div className="aspect-video lg:aspect-square bg-slate-50 flex flex-col items-center justify-center p-12">
+                  <div className="w-56 h-56 bg-white rounded-[3rem] shadow-2xl flex items-center justify-center mb-10 border-4 border-dashed border-emerald-500/10 group relative overflow-hidden">
                     <div className="absolute inset-0 bg-emerald-50/50 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <Camera className="h-24 w-24 text-emerald-600/30 relative z-10" />
+                    <Camera className="h-24 w-24 text-emerald-600/20 relative z-10" />
                   </div>
-                  <h3 className="text-2xl font-bold font-headline mb-3 text-slate-900">Ready for Scrutiny</h3>
-                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4">Initialize the optical scanner to read customer QR energy passes and assign units.</p>
+                  <h3 className="text-2xl font-bold font-headline mb-3 text-slate-900">Awaiting Pass</h3>
+                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4 max-w-sm">Initialize the optical scanner to verify customer access passes and automatically assign available hardware units.</p>
                   <Button 
                     size="lg" 
-                    className="rounded-2xl px-14 h-16 text-sm font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20 text-white transition-all hover:scale-105" 
+                    className="rounded-2xl px-14 h-16 text-xs font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20 text-white transition-all hover:scale-105" 
                     onClick={() => setIsScanning(true)}
                   >
-                    <Scan className="mr-3 h-6 w-6" /> Start Optical Scanner
+                    <Scan className="mr-3 h-5 w-5" /> Start Optical Scanner
                   </Button>
                 </div>
               )}
@@ -297,51 +366,52 @@ export default function ScannerPage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-sm rounded-[2rem] bg-white">
+        <div className="lg:col-span-4 space-y-6">
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
             <CardHeader className="p-8 pb-4">
-              <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-400">Manual Override</CardTitle>
-              <CardDescription className="text-xs font-medium">Use if optical scan fails</CardDescription>
+              <CardTitle className="text-[10px] font-black uppercase tracking-widest text-slate-400">Manual Registry Override</CardTitle>
             </CardHeader>
             <CardContent className="p-8 pt-0 space-y-4">
-               <div className="space-y-2">
+               <div className="space-y-3">
                  <Input 
                    placeholder="e.g. CC-A1B2C3" 
-                   className="h-14 rounded-2xl bg-slate-50 border-slate-100 focus:bg-white px-5 font-mono font-bold text-lg"
+                   className="h-16 rounded-2xl bg-slate-50 border-slate-100 focus:bg-white px-5 font-mono font-bold text-xl placeholder:text-slate-300"
                    value={bookingIdInput}
                    onChange={(e) => setBookingIdInput(e.target.value)}
                    onKeyPress={(e) => e.key === 'Enter' && handleValidate(bookingIdInput)}
                  />
                  <Button 
-                   className="w-full h-12 rounded-xl bg-slate-900 text-white font-black uppercase tracking-widest text-[10px]"
+                   className="w-full h-14 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest text-[10px] shadow-lg"
                    onClick={() => handleValidate(bookingIdInput)}
                    disabled={isValidating || !bookingIdInput}
                  >
-                   {isValidating ? <Loader2 className="animate-spin" /> : <><Search className="mr-2 h-4 w-4" /> Verify Registry ID</>}
+                   {isValidating ? <Loader2 className="animate-spin h-4 w-4" /> : <><Search className="mr-2 h-4 w-4" /> Verify Credentials</>}
                  </Button>
                </div>
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-sm rounded-[2rem] bg-[#0F172A] text-white">
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-[#0F172A] text-white relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-16 -mt-16" />
             <CardHeader className="p-8 pb-4">
-              <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-400">Assignment Logic</CardTitle>
+              <CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Assignment Protocol</CardTitle>
             </CardHeader>
-            <CardContent className="p-8 pt-0">
-              <div className="space-y-4">
-                {[
-                  { step: "1", text: "System automatically identifies free units in the station hardware." },
-                  { step: "2", text: "Assigns 'Unit X' to the user based on station load." },
-                  { step: "3", text: "Displays assigned unit immediately on owner terminal." }
-                ].map((item, i) => (
-                  <div key={i} className="flex gap-4 items-start group">
-                    <div className="h-6 w-6 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[10px] font-black text-emerald-400 group-hover:bg-emerald-500 group-hover:text-white transition-colors">{item.step}</div>
+            <CardContent className="p-8 pt-0 space-y-6">
+              {[
+                { step: "01", title: "Capacity Check", text: "The network identifies free ports in the station node hardware." },
+                { step: "02", title: "Smart Allocation", text: "Assigns the next optimal 'Unit X' based on current station load." },
+                { step: "03", title: "Client Update", text: "The driver receives an instant alert with their assigned hardware label." }
+              ].map((item, i) => (
+                <div key={i} className="flex gap-5 items-start group">
+                  <div className="font-headline font-black text-2xl text-white/10 group-hover:text-emerald-500/40 transition-colors">{item.step}</div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-white">{item.title}</p>
                     <p className="text-[11px] font-medium text-slate-400 leading-relaxed">{item.text}</p>
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+                </div>
+              ))}
+            </section>
+          </CardContent>
         </div>
       </div>
     </div>
