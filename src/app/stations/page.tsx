@@ -6,8 +6,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon } from 'lucide-react'
-import { useState, useEffect, Suspense } from 'react'
+import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon, Navigation } from 'lucide-react'
+import { useState, useEffect, Suspense, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
@@ -22,13 +22,21 @@ function StationsListContent() {
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'EV' | 'CNG'>('ALL');
+  const [currentCoords, setCurrentCoords] = useState<{lat: number, lng: number} | null>(null);
 
-  const userLat = searchParams.get('lat');
-  const userLng = searchParams.get('lng');
+  const userLatParam = searchParams.get('lat');
+  const userLngParam = searchParams.get('lng');
   const maxDist = searchParams.get('maxDist');
 
   useEffect(() => {
     setMounted(true);
+    // Attempt to get user location for distance calculation even if not in proximity mode
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setCurrentCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => console.log("Location access denied for distance calculations.")
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -44,6 +52,32 @@ function StationsListContent() {
 
   const { data: stations, isLoading } = useCollection(stationsQuery);
 
+  // Determine the reference point for distance calculations
+  const refLat = userLatParam ? Number(userLatParam) : currentCoords?.lat;
+  const refLng = userLngParam ? Number(userLngParam) : currentCoords?.lng;
+
+  const filteredStations = useMemo(() => {
+    if (!stations) return [];
+    
+    return stations.filter(s => {
+      const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                            s.address.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesType = filterType === 'ALL' || s.type === filterType || s.type === 'BOTH';
+      
+      let matchesProximity = true;
+      if (userLatParam && userLngParam && maxDist) {
+        const dist = calculateDistance(Number(userLatParam), Number(userLngParam), s.latitude, s.longitude);
+        matchesProximity = dist <= Number(maxDist);
+      }
+
+      return matchesSearch && matchesType && matchesProximity;
+    }).map(s => {
+      // Inject distance for UI
+      const dist = (refLat && refLng) ? calculateDistance(refLat, refLng, s.latitude, s.longitude) : null;
+      return { ...s, distance: dist };
+    });
+  }, [stations, searchTerm, filterType, userLatParam, userLngParam, maxDist, refLat, refLng]);
+
   if (!mounted || isUserLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -51,20 +85,6 @@ function StationsListContent() {
       </div>
     );
   }
-
-  const filteredStations = stations?.filter(s => {
-    const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          s.address.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesType = filterType === 'ALL' || s.type === filterType || s.type === 'BOTH';
-    
-    let matchesProximity = true;
-    if (userLat && userLng && maxDist) {
-      const dist = calculateDistance(Number(userLat), Number(userLng), s.latitude, s.longitude);
-      matchesProximity = dist <= Number(maxDist);
-    }
-
-    return matchesSearch && matchesType && matchesProximity;
-  });
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
@@ -75,7 +95,7 @@ function StationsListContent() {
             <div>
               <h1 className="text-3xl font-bold font-headline text-slate-900">Energy Stations</h1>
               <p className="text-slate-500">
-                {userLat && userLng ? `Showing hubs within ${maxDist}km of your location` : 'Find and book the nearest available charging or fueling point'}
+                {userLatParam && userLngParam ? `Showing hubs within ${maxDist}km of your location` : 'Find and book the nearest available charging or fueling point'}
               </p>
             </div>
             <div className="flex items-center gap-2 w-full md:w-auto">
@@ -88,7 +108,7 @@ function StationsListContent() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              {userLat && (
+              {userLatParam && (
                 <Button 
                   variant="outline" 
                   className="rounded-xl border-emerald-200 text-emerald-600 bg-emerald-50"
@@ -122,7 +142,7 @@ function StationsListContent() {
             <div className="bg-white p-20 rounded-[3rem] text-center border-2 border-dashed border-slate-100">
                <MapPin className="h-12 w-12 text-slate-200 mx-auto mb-4" />
                <p className="text-slate-500 font-bold">No approved stations matching your criteria.</p>
-               {userLat && <Button onClick={() => router.push('/stations')} variant="link" className="mt-2 text-emerald-600 font-bold">Show global network</Button>}
+               {userLatParam && <Button onClick={() => router.push('/stations')} variant="link" className="mt-2 text-emerald-600 font-bold">Show global network</Button>}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -134,10 +154,16 @@ function StationsListContent() {
                       alt={station.name}
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                     />
-                    <div className="absolute top-4 left-4">
-                      <Badge className="bg-white/90 backdrop-blur-md text-slate-900 border-none font-black px-4 py-1.5 uppercase tracking-widest text-[10px]">
+                    <div className="absolute top-4 left-4 flex flex-col gap-2">
+                      <Badge className="bg-white/90 backdrop-blur-md text-slate-900 border-none font-black px-4 py-1.5 uppercase tracking-widest text-[10px] w-fit">
                         {station.type === 'BOTH' ? 'Hybrid Hub' : station.type === 'EV' ? 'EV Power' : 'CNG Station'}
                       </Badge>
+                      {station.distance !== null && (
+                        <Badge className="bg-emerald-500/90 backdrop-blur-md text-white border-none font-black px-3 py-1 text-[9px] uppercase tracking-widest flex items-center gap-1 w-fit shadow-lg">
+                          <Navigation className="h-2.5 w-2.5" />
+                          {station.distance.toFixed(1)} KM
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   <CardContent className="p-8">
