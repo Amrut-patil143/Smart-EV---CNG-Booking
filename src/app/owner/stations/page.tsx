@@ -156,14 +156,30 @@ export default function OwnerStationsPage() {
 
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
+        const { latitude, longitude } = position.coords;
         setFormData(prev => ({
           ...prev,
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude
+          latitude,
+          longitude
         }));
+
+        try {
+          // Attempt reverse geocoding via OpenStreetMap Nominatim
+          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
+          const data = await response.json();
+          if (data && data.display_name) {
+            setFormData(prev => ({
+              ...prev,
+              address: data.display_name
+            }));
+          }
+        } catch (err) {
+          console.error("Reverse geocoding failed", err);
+        }
+
         setIsLocating(false);
-        toast({ title: "Location Updated", description: "Map centered on your current position." });
+        toast({ title: "Location Sync Complete", description: "Coordinates and address have been updated from your GPS." });
       },
       (error) => {
         setIsLocating(false);
@@ -261,7 +277,7 @@ export default function OwnerStationsPage() {
                       disabled={isLocating}
                     >
                       {isLocating ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Locate className="h-3 w-3 mr-1" />}
-                      Sync My Location
+                      Sync Coordinates
                     </Button>
                   </div>
                   <div className="h-64 rounded-2xl overflow-hidden border-2 border-slate-100 shadow-inner">
@@ -274,7 +290,20 @@ export default function OwnerStationsPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                  <Label htmlFor="address" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Physical Address</Label>
+                  <div className="flex justify-between items-center mb-1">
+                    <Label htmlFor="address" className="text-[10px] font-black uppercase tracking-widest text-slate-400">Physical Address</Label>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm" 
+                      className="h-7 rounded-lg text-[9px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 px-2"
+                      onClick={handleGetCurrentLocation}
+                      disabled={isLocating}
+                    >
+                      {isLocating ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Locate className="h-3 w-3 mr-1" />}
+                      Autofill from GPS
+                    </Button>
+                  </div>
                   <Input 
                     id="address" 
                     placeholder="123 Energy Way, Metro City" 
