@@ -378,7 +378,7 @@ export default function ScannerPage() {
                    className="h-16 rounded-2xl bg-slate-50 border-slate-100 focus:bg-white px-5 font-mono font-bold text-xl placeholder:text-slate-300"
                    value={bookingIdInput}
                    onChange={(e) => setBookingIdInput(e.target.value)}
-                   onKeyPress={(e) => e.key === 'Enter' && handleValidate(bookingIdInput)}
+                   onKeyDown={(e) => e.key === 'Enter' && handleValidate(bookingIdInput)}
                  />
                  <Button 
                    className="w-full h-14 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest text-[10px] shadow-lg"
@@ -410,8 +410,8 @@ export default function ScannerPage() {
                   </div>
                 </div>
               ))}
-            </section>
-          </CardContent>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>
