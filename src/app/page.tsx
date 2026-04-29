@@ -21,8 +21,8 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where, limit } from 'firebase/firestore'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, where, limit, doc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 
 export default function UserDashboard() {
@@ -33,24 +33,46 @@ export default function UserDashboard() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
 
+  // 1. Fetch user role to determine if they should be on this page
+  const userDocRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+  
+  const { data: userProfile, isLoading: isRoleLoading } = useDoc(userDocRef);
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // 2. Guest Redirection: If no user identity is found, route to login immediately
   useEffect(() => {
     if (mounted && !isUserLoading && !user) {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [mounted, user, isUserLoading, router]);
 
+  // 3. Role-Based Redirection: Send admins and owners to their respective terminals
+  useEffect(() => {
+    if (mounted && !isUserLoading && user && userProfile && !isRoleLoading) {
+      if (userProfile.role === 'admin') {
+        router.replace('/admin/dashboard');
+      } else if (userProfile.role === 'station_owner') {
+        router.replace('/owner/dashboard');
+      }
+      // Note: Regular 'user' (drivers) stay on this Discovery Dashboard
+    }
+  }, [mounted, user, userProfile, isRoleLoading, isUserLoading, router]);
+
   const stationsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    // Only fetch stations if we've confirmed this is a driver and they are authorized
+    if (!db || !user || (userProfile && userProfile.role !== 'user')) return null;
     return query(
       collection(db, 'stations'), 
       where('approvalStatus', '==', 'approved'),
       limit(5)
     );
-  }, [db]);
+  }, [db, user, userProfile]);
 
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
 
@@ -81,7 +103,28 @@ export default function UserDashboard() {
     );
   };
 
-  if (!mounted || isUserLoading || !user) {
+  // 4. Global Security Gate: Show loader while verifying identity and role
+  // This prevents any "flash" of the driver dashboard for guests, admins, or owners
+  if (!mounted || isUserLoading || (user && isRoleLoading)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
+  // If redirecting a non-driver, continue showing loader
+  if (user && userProfile?.role && userProfile.role !== 'user') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-4">
+        <Loader2 className="h-12 w-12 animate-spin text-emerald-500" />
+        <p className="font-black uppercase tracking-widest text-[10px] text-slate-400">Rerouting to your terminal...</p>
+      </div>
+    );
+  }
+
+  // If unauthenticated, the useEffect will trigger router.replace('/login')
+  if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
@@ -146,7 +189,7 @@ export default function UserDashboard() {
         <section className="mb-12">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold font-headline text-slate-900">Approved Stations</h2>
-            <Button variant="ghost" asChild className="text-emerald-600 font-bold hover:bg-emerald-50" suppressHydrationWarning>
+            <Button variant="ghost" asChild className="text-emerald-600 font-bold hover:bg-emerald-50">
               <Link href="/stations">
                 View All <ChevronRight className="ml-1 h-4 w-4" />
               </Link>
@@ -189,10 +232,10 @@ export default function UserDashboard() {
                     </p>
                     
                     <div className="flex gap-3">
-                      <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20" suppressHydrationWarning>
+                      <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold shadow-lg shadow-emerald-500/20">
                         <Link href={`/stations/${station.id}`}>Book Now</Link>
                       </Button>
-                      <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200" suppressHydrationWarning>
+                      <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200">
                         Rate
                       </Button>
                     </div>
