@@ -131,7 +131,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-3 py-1.5 bg-white border rounded-lg shadow-sm text-xs font-medium text-slate-500">
              <Calendar className="h-3.5 w-3.5" />
-             22 May 2024 - 28 May 2024
+             {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
           </div>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700">Export Report</Button>
         </div>
@@ -248,7 +248,7 @@ export default function AdminDashboardPage() {
                  <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-400">
                    <tr>
                      <th className="px-6 py-4">Booking ID</th>
-                     <th className="px-6 py-4">User ID</th>
+                     <th className="px-6 py-4">User Profile</th>
                      <th className="px-6 py-4">Status</th>
                      <th className="px-6 py-4 text-right">Actions</th>
                    </tr>
@@ -261,7 +261,17 @@ export default function AdminDashboardPage() {
                    ) : recentBookings.map((b) => (
                      <tr key={b.id} className="hover:bg-slate-50 transition-colors">
                        <td className="px-6 py-4 font-bold text-xs">#{b.uniqueBookingId || b.id.substring(0,6)}</td>
-                       <td className="px-6 py-4 font-medium text-xs text-slate-500">{b.userId?.substring(0,8)}...</td>
+                       <td className="px-6 py-4">
+                         <div className="flex items-center gap-2">
+                           <div className="h-6 w-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-[8px] text-blue-600">
+                             {(b.userName || b.userId || '?').charAt(0).toUpperCase()}
+                           </div>
+                           <div className="flex flex-col">
+                             <span className="font-bold text-xs text-slate-700">{b.userName || 'Member'}</span>
+                             <span className="text-[8px] text-slate-400">ID: {b.userId?.substring(0,8)}</span>
+                           </div>
+                         </div>
+                       </td>
                        <td className="px-6 py-4">
                          <Badge variant="outline" className="rounded-md border-slate-100 text-[9px] font-black uppercase">{b.status}</Badge>
                        </td>

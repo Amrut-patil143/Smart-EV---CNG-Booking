@@ -213,7 +213,7 @@ export default function AdminBookingsAuditPage() {
                   <TableHeader>
                     <TableRow className="bg-slate-50/50 hover:bg-slate-50/50 border-slate-100">
                       <TableHead className="px-6 py-4 text-[10px] font-black uppercase text-slate-400">Booking ID</TableHead>
-                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Driver</TableHead>
+                      <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">User Profile</TableHead>
                       <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Station Node</TableHead>
                       <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Schedule</TableHead>
                       <TableHead className="py-4 text-[10px] font-black uppercase text-slate-400">Service</TableHead>
@@ -232,12 +232,12 @@ export default function AdminBookingsAuditPage() {
                         </TableCell>
                         <TableCell className="py-4">
                           <div className="flex items-center gap-2">
-                             <div className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center font-black text-[9px] text-slate-400 shadow-inner">
+                             <div className="h-7 w-7 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-black text-[9px] text-blue-600 shadow-sm">
                                {(booking.userName || booking.userId || '?').charAt(0).toUpperCase()}
                              </div>
                              <div className="flex flex-col">
                                <span className="text-xs font-bold text-slate-700">{booking.userName || 'Member'}</span>
-                               <span className="text-[9px] text-slate-400">ID: {(booking.userId || '').substring(0, 6)}</span>
+                               <span className="text-[9px] text-slate-400">ID: {(booking.userId || '').substring(0, 8)}</span>
                              </div>
                           </div>
                         </TableCell>

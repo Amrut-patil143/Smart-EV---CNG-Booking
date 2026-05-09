@@ -13,7 +13,7 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table'
-import { Search, Filter, MoreVertical, Loader2, AlertCircle } from 'lucide-react'
+import { Search, Filter, MoreVertical, Loader2, AlertCircle, User as UserIcon } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
 import { collection, query, where, doc } from 'firebase/firestore'
@@ -147,7 +147,8 @@ export default function OwnerBookingsPage() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent border-none">
                   <TableHead className="px-10 py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Identity</TableHead>
-                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Driver Profile</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">User Profile</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Driver Identity</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Schedule</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Service Type</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</TableHead>
@@ -165,13 +166,18 @@ export default function OwnerBookingsPage() {
                     </TableCell>
                     <TableCell className="py-6">
                       <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center font-black text-slate-400 text-xs shadow-inner">
+                        <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-black text-blue-600 text-xs shadow-sm">
                           {(booking.userName || booking.userId || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-bold text-slate-700 text-sm">{booking.userName || `User ${booking.userId.substring(0, 6)}`}</span>
-                          <span className="text-[10px] text-slate-400 font-medium">{booking.userEmail}</span>
+                          <span className="font-bold text-slate-700 text-sm">{booking.userName || 'Member'}</span>
                         </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-6">
+                      <div className="flex flex-col">
+                        <span className="text-[10px] text-slate-400 font-medium">{booking.userEmail}</span>
+                        <span className="text-[9px] text-slate-300 font-mono">UID: {booking.userId.substring(0, 10)}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">
