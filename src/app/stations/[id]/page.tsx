@@ -109,6 +109,8 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
         userId: user.uid,
         userName: userData ? `${userData.firstName} ${userData.lastName}` : (user.displayName || 'Unknown Driver'),
         userEmail: user.email,
+        userPhone: userData?.phoneNumber || 'Not provided', // Denormalized for scanner access
+        userJoined: userData?.createdAt || null, // Denormalized for scanner access
         ownerId: station.ownerId,
         stationId: station.id,
         slotId: slot.replace(/\s/g, '-').toLowerCase(),

@@ -63,21 +63,24 @@ export default function ScannerPage() {
     setIsValidating(true);
     try {
       const normalizedId = idToSearch.trim().toUpperCase();
+      // Use a single filter query to avoid composite index requirements
+      // We filter by ownerId to satisfy security rules and ensure the owner only sees their bookings
       const q = query(
         collection(db, 'bookings'), 
-        where('uniqueBookingId', '==', normalizedId),
         where('ownerId', '==', user.uid)
       );
       const querySnapshot = await getDocs(q);
       
-      if (querySnapshot.empty) {
+      // Find the specific booking in the owner's set
+      const bookingDoc = querySnapshot.docs.find(d => d.data().uniqueBookingId === normalizedId);
+      
+      if (!bookingDoc) {
         toast({
           variant: "destructive",
           title: "Verification Failed",
           description: `No active reservation found for ID: ${normalizedId} at your stations.`
         });
       } else {
-        const bookingDoc = querySnapshot.docs[0];
         const data = bookingDoc.data();
         
         if (data.status === 'Completed' || data.status === 'Cancelled') {
@@ -87,19 +90,17 @@ export default function ScannerPage() {
             description: `This booking is already ${data.status.toLowerCase()}.`
           });
         } else {
-          const [userDoc, stationDoc] = await Promise.all([
-            getDoc(doc(db, 'users', data.userId)),
-            getDoc(doc(db, 'stations', data.stationId))
-          ]);
-
-          const userData = userDoc.data();
+          // Fetch station details for context (Owner has read access to their own stations)
+          const stationDoc = await getDoc(doc(db, 'stations', data.stationId));
           const stationData = stationDoc.data();
 
+          // We use denormalized data (userName, userEmail, userPhone, userJoined) 
+          // stored directly on the booking document to avoid restricted profile fetches.
           setScannedResult({ 
             ...data, 
             id: bookingDoc.id,
-            userPhone: userData?.phoneNumber || 'Not provided',
-            userJoined: userData?.createdAt || null,
+            userPhone: data.userPhone || 'Not provided',
+            userJoined: data.userJoined || null,
             stationName: stationData?.name || 'Unknown Station',
             stationAddress: stationData?.address || 'N/A'
           });
@@ -108,8 +109,13 @@ export default function ScannerPage() {
           toast({ title: "Booking Verified", description: "Identity confirmed in the energy grid." });
         }
       }
-    } catch (e) {
-      toast({ variant: "destructive", title: "Network Error", description: "Could not reach the verification server." });
+    } catch (e: any) {
+      console.error("Verification error:", e);
+      toast({ 
+        variant: "destructive", 
+        title: "Audit Error", 
+        description: e.message || "Identity synchronization failed." 
+      });
     } finally {
       setIsValidating(false);
     }
@@ -120,7 +126,6 @@ export default function ScannerPage() {
 
     if (isScanning) {
       const startScanner = async () => {
-        // Delay to ensure the reader div is in the DOM
         await new Promise(resolve => setTimeout(resolve, 300));
         
         const readerElement = document.getElementById("reader");
@@ -180,7 +185,7 @@ export default function ScannerPage() {
       
       const totalPoints = stationDoc.data().totalPoints || 1;
       
-      // Simulate hardware allocation
+      // Hardware allocation logic
       const q = query(
         collection(db, 'bookings'), 
         where('stationId', '==', scannedResult.stationId),

@@ -20,16 +20,19 @@ export default function OwnerSessionsPage() {
     setMounted(true);
   }, []);
 
-  const activeSessionsQuery = useMemoFirebase(() => {
+  // Use a single filter query to avoid composite index requirements
+  const ownerBookingsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
       collection(db, 'bookings'), 
-      where('ownerId', '==', user.uid),
-      where('status', '==', 'Checked-in')
+      where('ownerId', '==', user.uid)
     );
   }, [db, user]);
 
-  const { data: sessions, isLoading } = useCollection(activeSessionsQuery);
+  const { data: allBookings, isLoading } = useCollection(ownerBookingsQuery);
+  
+  // Filter for active (Checked-in) sessions in memory to bypass composite index needs
+  const sessions = allBookings?.filter(b => b.status === 'Checked-in');
 
   const handleEndSession = async (session: any) => {
     if (!db) return;
@@ -41,9 +44,7 @@ export default function OwnerSessionsPage() {
       });
 
       // Fetch user profile and station name for notification
-      const userDoc = await getDoc(doc(db, 'users', session.userId));
       const stationDoc = await getDoc(doc(db, 'stations', session.stationId));
-      const userData = userDoc.data();
       const stationName = stationDoc.data()?.name || "Station";
 
       // Create notification for user
@@ -54,7 +55,7 @@ export default function OwnerSessionsPage() {
         title: "Session Completed",
         message: `Your fueling session at ${stationName} is complete. Thank you for using ChargeConnect!`,
         type: 'completion',
-        sentToPhone: userData?.phoneNumber || 'Not provided',
+        sentToPhone: session.userPhone || 'Not provided',
         status: 'unread',
         createdAt: new Date().toISOString()
       });
@@ -112,7 +113,7 @@ export default function OwnerSessionsPage() {
                   <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Consumer</p>
                     <p className="font-bold flex items-center gap-2 text-slate-900 truncate">
-                      <User className="h-4 w-4 text-emerald-500" /> User: {session.userId.substring(0, 8)}
+                      <User className="h-4 w-4 text-emerald-500" /> {session.userName || 'Identity Encrypted'}
                     </p>
                   </div>
                   <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
