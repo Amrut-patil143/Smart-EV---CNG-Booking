@@ -71,7 +71,7 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
 
       return slotDateTime > now;
     });
-  }, [date]);
+  }, [date, allSlots]);
 
   useEffect(() => {
     if (slot && !availableSlots.includes(slot)) {
@@ -98,6 +98,15 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
       const userDoc = await getDoc(doc(db, 'users', user.uid));
       const userData = userDoc.data();
 
+      // PARSE SLOT TIME AND MERGE WITH SELECTED DATE
+      const [timeStr, period] = slot.split(' ');
+      let [hours, minutes] = timeStr.split(':').map(Number);
+      if (period === 'PM' && hours !== 12) hours += 12;
+      if (period === 'AM' && hours === 12) hours = 0;
+
+      const finalBookingDateTime = new Date(date);
+      finalBookingDateTime.setHours(hours, minutes, 0, 0);
+
       const bookingId = doc(collection(db, 'bookings')).id;
       const uniqueId = `CC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       
@@ -117,7 +126,7 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
         status: 'Upcoming',
         isPrepaid: false,
         amountDue: station.pricePerUnit * 12,
-        dateTime: date.toISOString(),
+        dateTime: finalBookingDateTime.toISOString(), // Corrected time inclusion
         type: station.type === 'BOTH' ? 'EV' : station.type,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

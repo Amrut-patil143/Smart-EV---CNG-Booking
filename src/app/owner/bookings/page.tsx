@@ -85,6 +85,26 @@ export default function OwnerBookingsPage() {
     }
   };
 
+  const formatSafeDate = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
+    try {
+      const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
+      return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString();
+    } catch (e) {
+      return 'N/A';
+    }
+  };
+
+  const formatSafeTime = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
+    try {
+      const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
+      return isNaN(d.getTime()) ? 'N/A' : d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    } catch (e) {
+      return 'N/A';
+    }
+  };
+
   if (!mounted || isRoleCheckLoading) return (
     <div className="p-32 flex flex-col items-center justify-center gap-4">
       <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
@@ -188,8 +208,8 @@ export default function OwnerBookingsPage() {
                     </TableCell>
                     <TableCell className="py-6">
                       <div className="flex flex-col">
-                        <span className="font-bold text-slate-900 text-sm">{new Date(booking.dateTime).toLocaleDateString()}</span>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                        <span className="font-bold text-slate-900 text-sm">{formatSafeDate(booking.dateTime)}</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{formatSafeTime(booking.dateTime)}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">
