@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2, RefreshCcw, User } from 'lucide-react'
+import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2, RefreshCcw, User, ShieldCheck } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
@@ -161,15 +161,29 @@ function BookingCard({ booking }: { booking: any }) {
                         <DialogHeader>
                           <DialogTitle className="text-3xl font-bold font-headline text-white text-center tracking-tight">Security Pass</DialogTitle>
                         </DialogHeader>
-                        <p className="text-slate-400 text-sm mt-2 font-medium">Scan this at the station entry gate</p>
+                        <p className="text-slate-400 text-sm mt-2 font-medium opacity-90">Scan this at the station entry gate</p>
                       </div>
                       <div className="p-12 flex flex-col items-center">
+                        <div className="w-full bg-emerald-50/50 rounded-2xl p-5 mb-8 flex items-center gap-5 border border-emerald-100/50">
+                          <div className="h-14 w-14 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20">
+                             <User className="h-7 w-7" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <ShieldCheck className="h-3 w-3 text-emerald-500" />
+                              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Authorized Driver</p>
+                            </div>
+                            <p className="font-bold text-xl text-slate-900 truncate">{booking.userName || 'Network Identity'}</p>
+                          </div>
+                        </div>
+
                         <div className="bg-slate-50 p-8 rounded-[2.5rem] border-2 border-dashed border-slate-100 mb-8 shadow-inner">
                           <div className="bg-white p-6 rounded-3xl shadow-2xl">
                              <img src={booking.qrCodeUrl} className="h-48 w-48 object-contain" alt="QR Access Code" />
                           </div>
                         </div>
-                        <div className="text-center space-y-3">
+
+                        <div className="text-center space-y-3 w-full">
                           <p className="font-black text-2xl text-slate-900 tracking-tight">{station?.name}</p>
                           <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">
                             {bookingDate.toLocaleDateString()} • {bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
