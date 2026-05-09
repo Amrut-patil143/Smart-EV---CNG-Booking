@@ -48,33 +48,32 @@ export function Navbar() {
   const navLinks = [
     { name: 'Stations', href: '/stations', icon: MapPin },
     { name: 'Map View', href: '/map', icon: MapIcon },
-    { name: 'Reservations', href: '/bookings', icon: Ticket },
+    { name: 'Bookings', href: '/bookings', icon: Ticket },
   ]
 
   if (!mounted) return null
 
   return (
-    <nav className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b">
-      <div className="container flex h-20 items-center justify-between px-4 mx-auto">
-        <div className="flex items-center gap-4">
+    <nav className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-xl border-b h-16 md:h-20">
+      <div className="container flex h-full items-center justify-between px-4 mx-auto">
+        <div className="flex items-center gap-3 md:gap-4">
           <Sheet>
             <SheetTrigger asChild>
               <Button 
                 variant="ghost" 
                 size="icon" 
-                className="md:hidden rounded-full hover:bg-slate-100"
-                suppressHydrationWarning
+                className="md:hidden rounded-xl hover:bg-slate-100 h-10 w-10"
               >
-                <Menu className="h-6 w-6 text-slate-600" />
+                <Menu className="h-5 w-5 text-slate-600" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="p-0 w-72">
-              <SheetHeader className="p-6 border-b text-left">
-                <SheetTitle className="flex items-center gap-2 font-headline text-xl">
+            <SheetContent side="left" className="p-0 w-72 border-r-slate-200">
+              <SheetHeader className="p-6 border-b text-left bg-slate-50/50">
+                <SheetTitle className="flex items-center gap-2 font-headline text-xl font-bold">
                   <Zap className="h-5 w-5 text-emerald-500 fill-emerald-500" />
                   ChargeConnect
                 </SheetTitle>
-                <SheetDescription>Smart energy network</SheetDescription>
+                <SheetDescription className="text-xs font-bold uppercase tracking-widest text-slate-400">Network Terminal</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col p-4 gap-2">
                 {navLinks.map((link) => (
@@ -82,7 +81,7 @@ export function Navbar() {
                     key={link.name} 
                     variant="ghost" 
                     className={cn(
-                      "justify-start h-12 rounded-xl font-bold",
+                      "justify-start h-14 rounded-xl font-bold text-sm",
                       pathname === link.href ? "bg-emerald-50 text-emerald-600" : "text-slate-600"
                     )}
                     asChild
@@ -95,14 +94,14 @@ export function Navbar() {
                 ))}
                 {user && (
                   <>
-                    <div className="h-px bg-slate-100 my-2" />
+                    <div className="h-px bg-slate-100 my-4 mx-2" />
                     <Button 
                       variant="ghost" 
-                      className="justify-start h-12 rounded-xl font-bold text-destructive hover:text-destructive hover:bg-destructive/5"
+                      className="justify-start h-14 rounded-xl font-bold text-sm text-destructive hover:bg-destructive/5"
                       onClick={handleLogout}
                     >
                       <LogOut className="mr-3 h-5 w-5" />
-                      Logout
+                      Logout Node
                     </Button>
                   </>
                 )}
@@ -110,11 +109,11 @@ export function Navbar() {
             </SheetContent>
           </Sheet>
 
-          <Link href="/" className="flex items-center gap-2.5 font-headline text-2xl font-bold text-slate-900 group">
+          <Link href="/" className="flex items-center gap-2 font-headline text-xl md:text-2xl font-bold text-slate-900 group">
             <div className="bg-primary p-1.5 rounded-lg group-hover:rotate-12 transition-transform shadow-lg shadow-primary/20">
-              <Zap className="h-6 w-6 text-white" />
+              <Zap className="h-4 w-4 md:h-6 md:w-6 text-white" />
             </div>
-            <span className="tracking-tight hidden sm:inline">ChargeConnect</span>
+            <span className="tracking-tight hidden xs:inline">ChargeConnect</span>
           </Link>
         </div>
 
@@ -124,8 +123,8 @@ export function Navbar() {
               key={link.name} 
               href={link.href} 
               className={cn(
-                "text-sm font-bold transition-colors",
-                pathname === link.href ? "text-primary" : "text-slate-600 hover:text-primary"
+                "text-sm font-bold transition-colors relative py-1",
+                pathname === link.href ? "text-primary after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary after:rounded-full" : "text-slate-600 hover:text-primary"
               )}
             >
               {link.name}
@@ -133,52 +132,52 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 md:gap-3">
           {user ? (
             <>
-              <Button variant="ghost" size="icon" className="text-slate-500 hover:text-primary hidden sm:flex">
+              <Button variant="ghost" size="icon" className="text-slate-400 hover:text-primary h-10 w-10 rounded-xl hidden sm:flex">
                 <Bell className="h-5 w-5" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="rounded-full flex items-center gap-2 pl-2 pr-4 border hover:bg-slate-50">
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs border border-primary/20">
+                  <Button variant="ghost" className="rounded-xl flex items-center gap-2 pl-1.5 pr-1.5 md:pr-4 border h-10 hover:bg-slate-50 transition-all active:scale-95">
+                    <div className="h-7 w-7 md:h-8 md:w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-[10px] md:text-xs border border-primary/20 shrink-0">
                       {user.displayName?.charAt(0) || user.email?.charAt(0) || 'U'}
                     </div>
-                    <span className="text-xs font-bold text-slate-700 hidden sm:inline">{user.displayName || 'User'}</span>
+                    <span className="text-xs font-bold text-slate-700 hidden md:inline truncate max-w-[100px]">{user.displayName || 'Driver'}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 p-2 rounded-xl">
+                <DropdownMenuContent align="end" className="w-56 p-2 rounded-xl mt-2">
                   <div className="px-2 py-3 mb-1">
-                    <p className="text-sm font-bold">{user.displayName || 'Member'}</p>
-                    <p className="text-xs text-slate-500">{user.email}</p>
+                    <p className="text-sm font-bold truncate">{user.displayName || 'Member'}</p>
+                    <p className="text-[10px] text-slate-400 font-medium truncate uppercase tracking-tighter">{user.email}</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-medium cursor-pointer">
-                    <Link href="/profile">
-                      <UserIcon className="mr-2 h-4 w-4" /> Profile Settings
+                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-bold text-xs cursor-pointer">
+                    <Link href="/profile" className="flex items-center">
+                      <UserIcon className="mr-2 h-4 w-4 text-slate-400" /> Identity Profile
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-medium cursor-pointer">
-                    <Link href="/bookings">
-                      <Ticket className="mr-2 h-4 w-4" /> My Reservations
+                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-bold text-xs cursor-pointer">
+                    <Link href="/bookings" className="flex items-center">
+                      <Ticket className="mr-2 h-4 w-4 text-slate-400" /> Reserves Ledger
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem 
-                    className="text-destructive rounded-lg py-2.5 font-medium cursor-pointer"
+                    className="text-destructive font-bold text-xs rounded-lg py-2.5 cursor-pointer focus:bg-destructive/5"
                     onClick={handleLogout}
                   >
                     <LogOut className="mr-2 h-4 w-4" />
-                    Logout
+                    Logout Node
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
           ) : (
             <div className="flex gap-2">
-              <Button variant="ghost" asChild className="font-bold"><Link href="/login">Sign In</Link></Button>
-              <Button asChild className="font-bold shadow-md"><Link href="/register">Get Started</Link></Button>
+              <Button variant="ghost" size="sm" asChild className="font-bold rounded-lg text-xs h-9"><Link href="/login">Login</Link></Button>
+              <Button size="sm" asChild className="font-bold rounded-lg text-xs h-9 shadow-md"><Link href="/register">Join</Link></Button>
             </div>
           )}
         </div>
