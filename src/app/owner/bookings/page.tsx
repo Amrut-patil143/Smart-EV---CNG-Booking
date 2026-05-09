@@ -14,7 +14,7 @@ import {
   TableRow 
 } from '@/components/ui/table'
 import { Search, Filter, MoreVertical, Loader2, AlertCircle } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
 import { collection, query, where, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
@@ -23,11 +23,14 @@ export default function OwnerBookingsPage() {
   const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [now, setNow] = useState(new Date());
   const db = useFirestore();
   const { user } = useUser();
 
   useEffect(() => {
     setMounted(true);
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
   }, []);
 
   // Redundant owner check
@@ -44,15 +47,26 @@ export default function OwnerBookingsPage() {
 
   const { data: allBookings, isLoading } = useCollection(bookingsQuery);
 
-  const filteredBookings = (allBookings || []).filter(b => {
-    const matchesStatus = filter === 'All' || b.status === filter;
-    const matchesSearch = 
-      (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-      (b.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (b.userId || '').toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const filteredBookings = useMemo(() => {
+    if (!allBookings) return [];
+    
+    return allBookings.map(b => {
+      const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
+      return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+    }).filter(b => {
+      const matchesStatus = filter === 'All' || b.effectiveStatus === filter;
+      const matchesSearch = 
+        (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (b.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (b.userId || '').toLowerCase().includes(searchTerm.toLowerCase());
+      return matchesStatus && matchesSearch;
+    }).sort((a, b) => {
+      const dateA = a.createdAt?.seconds || 0;
+      const dateB = b.createdAt?.seconds || 0;
+      return dateB - dateA;
+    });
+  }, [allBookings, filter, searchTerm, now]);
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -60,6 +74,7 @@ export default function OwnerBookingsPage() {
       case 'Checked-in': return 'bg-blue-50 text-blue-600 border-none';
       case 'Completed': return 'bg-slate-50 text-slate-600 border-none';
       case 'Cancelled': return 'bg-red-50 text-red-600 border-none';
+      case 'No-show': return 'bg-orange-50 text-orange-600 border-none';
       default: return 'bg-muted text-muted-foreground';
     }
   };
@@ -99,7 +114,7 @@ export default function OwnerBookingsPage() {
       </div>
 
       <div className="flex gap-3 overflow-x-auto pb-4 hide-scrollbar">
-        {['All', 'Upcoming', 'Checked-in', 'Completed', 'Cancelled'].map((status) => (
+        {['All', 'Upcoming', 'Checked-in', 'Completed', 'Cancelled', 'No-show'].map((status) => (
           <Button 
             key={status} 
             variant={filter === status ? 'default' : 'outline'} 
@@ -171,8 +186,8 @@ export default function OwnerBookingsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="py-6">
-                      <Badge className={cn("rounded-full px-4 py-1.5 font-black text-[9px] uppercase tracking-widest", getStatusColor(booking.status))}>
-                        {booking.status}
+                      <Badge className={cn("rounded-full px-4 py-1.5 font-black text-[9px] uppercase tracking-widest", getStatusColor(booking.effectiveStatus))}>
+                        {booking.effectiveStatus === 'No-show' ? 'Expired' : booking.effectiveStatus}
                       </Badge>
                     </TableCell>
                     <TableCell className="px-10 py-6 text-right">

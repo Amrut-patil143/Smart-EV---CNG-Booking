@@ -24,9 +24,12 @@ export default function OwnerDashboardPage() {
   const db = useFirestore();
   const { user } = useUser();
   const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState(new Date());
 
   useEffect(() => {
     setMounted(true);
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
   }, []);
 
   // Redundant owner check for safe queries
@@ -52,12 +55,15 @@ export default function OwnerDashboardPage() {
 
   const processedBookings = useMemo(() => {
     if (!allBookings) return [];
-    return [...allBookings].sort((a, b) => {
+    return allBookings.map(b => {
+      const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
+      return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+    }).sort((a, b) => {
       const dateA = a.createdAt?.seconds || 0;
       const dateB = b.createdAt?.seconds || 0;
       return dateB - dateA;
     });
-  }, [allBookings]);
+  }, [allBookings, now]);
 
   const stats = useMemo(() => {
     const totalStations = stations?.length || 0;
@@ -149,11 +155,12 @@ export default function OwnerDashboardPage() {
                     <p className="text-[11px] font-bold text-slate-400">{new Date(booking.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
                     <Badge variant="secondary" className={cn(
                       "mt-1.5 border-none text-[10px] px-3 font-bold uppercase tracking-wider",
-                      booking.status === 'Upcoming' ? "bg-emerald-50 text-emerald-600" :
-                      booking.status === 'Completed' ? "bg-blue-50 text-blue-600" :
+                      booking.effectiveStatus === 'Upcoming' ? "bg-emerald-50 text-emerald-600" :
+                      booking.effectiveStatus === 'Completed' ? "bg-blue-50 text-blue-600" :
+                      booking.effectiveStatus === 'No-show' ? "bg-orange-50 text-orange-600" :
                       "bg-amber-50 text-amber-600"
                     )}>
-                      {booking.status === 'Upcoming' ? 'Confirmed' : booking.status}
+                      {booking.effectiveStatus === 'Upcoming' ? 'Confirmed' : booking.effectiveStatus === 'No-show' ? 'Expired' : booking.effectiveStatus}
                     </Badge>
                   </div>
                 </div>

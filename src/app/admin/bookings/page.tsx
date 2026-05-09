@@ -32,6 +32,12 @@ export default function AdminBookingsAuditPage() {
   const { user } = useUser();
   const [selectedStationId, setSelectedStationId] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Redundant admin check inside the component for safety
   const adminRoleRef = useMemoFirebase(() => {
@@ -47,7 +53,7 @@ export default function AdminBookingsAuditPage() {
   }, [db, user, adminRole]);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
 
-  // 2. Fetch bookings - Removed orderBy to avoid composite index requirement
+  // 2. Fetch bookings
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user || !adminRole) return null;
     if (selectedStationId === 'all') {
@@ -60,16 +66,22 @@ export default function AdminBookingsAuditPage() {
   }, [db, user, adminRole, selectedStationId]);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
-  // 3. Process data in memory (Filter + Sort)
+  // 3. Process data in memory (Filter + Sort + Expiry Check)
   const filteredBookings = useMemo(() => {
     if (!allBookings) return [];
     
+    const processed = allBookings.map(b => {
+      const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
+      return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+    });
+
     // Filter
-    const results = allBookings.filter(b => {
+    const results = processed.filter(b => {
       const bId = b.uniqueBookingId?.toLowerCase() || '';
+      const uName = b.userName?.toLowerCase() || '';
       const uId = b.userId?.toLowerCase() || '';
       const term = searchTerm.toLowerCase();
-      return bId.includes(term) || uId.includes(term);
+      return bId.includes(term) || uId.includes(term) || uName.includes(term);
     });
 
     // Sort in memory by createdAt desc
@@ -78,7 +90,7 @@ export default function AdminBookingsAuditPage() {
       const dateB = b.createdAt?.seconds || 0;
       return dateB - dateA;
     });
-  }, [allBookings, searchTerm]);
+  }, [allBookings, searchTerm, now]);
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -86,6 +98,7 @@ export default function AdminBookingsAuditPage() {
       case 'Checked-in': return 'bg-emerald-100 text-emerald-600 border-none';
       case 'Completed': return 'bg-slate-100 text-slate-600 border-none';
       case 'Cancelled': return 'bg-red-100 text-red-600 border-none';
+      case 'No-show': return 'bg-orange-100 text-orange-600 border-none';
       default: return 'bg-orange-100 text-orange-600 border-none';
     }
   };
@@ -220,9 +233,12 @@ export default function AdminBookingsAuditPage() {
                         <TableCell className="py-4">
                           <div className="flex items-center gap-2">
                              <div className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center font-black text-[9px] text-slate-400 shadow-inner">
-                               {(booking.userId || '?').charAt(0).toUpperCase()}
+                               {(booking.userName || booking.userId || '?').charAt(0).toUpperCase()}
                              </div>
-                             <span className="text-xs font-bold text-slate-700">Driver ID: {(booking.userId || '').substring(0, 6)}</span>
+                             <div className="flex flex-col">
+                               <span className="text-xs font-bold text-slate-700">{booking.userName || 'Member'}</span>
+                               <span className="text-[9px] text-slate-400">ID: {(booking.userId || '').substring(0, 6)}</span>
+                             </div>
                           </div>
                         </TableCell>
                         <TableCell className="py-4">
@@ -245,8 +261,8 @@ export default function AdminBookingsAuditPage() {
                            </Badge>
                         </TableCell>
                         <TableCell className="py-4">
-                          <Badge className={cn("rounded-md font-black text-[9px] uppercase px-2 py-0.5 shadow-sm", getStatusColor(booking.status))}>
-                            {booking.status || 'N/A'}
+                          <Badge className={cn("rounded-md font-black text-[9px] uppercase px-2 py-0.5 shadow-sm", getStatusColor(booking.effectiveStatus))}>
+                            {booking.effectiveStatus === 'No-show' ? 'Expired' : (booking.status || 'N/A')}
                           </Badge>
                         </TableCell>
                         <TableCell className="px-6 py-4 text-right">

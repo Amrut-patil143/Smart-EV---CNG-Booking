@@ -20,6 +20,13 @@ import { FirestorePermissionError } from '@/firebase/errors'
 function BookingCard({ booking }: { booking: any }) {
   const db = useFirestore();
   const { toast } = useToast();
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
   const stationRef = useMemoFirebase(() => {
     if (!db) return null;
     return doc(db, 'stations', booking.stationId);
@@ -27,6 +34,10 @@ function BookingCard({ booking }: { booking: any }) {
 
   const { data: station, isLoading } = useDoc(stationRef);
   const bookingDate = new Date(booking.dateTime);
+  
+  // Determine if the booking has expired
+  const isExpired = booking.status === 'Upcoming' && bookingDate < now;
+  const effectiveStatus = isExpired ? 'No-show' : booking.status;
 
   const getStatusConfig = (status: string) => {
     switch(status) {
@@ -34,6 +45,7 @@ function BookingCard({ booking }: { booking: any }) {
       case 'Checked-in': return { color: 'bg-blue-500 text-white', label: 'Active' };
       case 'Completed': return { color: 'bg-slate-500 text-white', label: 'Finished' };
       case 'Cancelled': return { color: 'bg-red-500 text-white', label: 'Cancelled' };
+      case 'No-show': return { color: 'bg-orange-500 text-white', label: 'Expired' };
       default: return { color: 'bg-muted text-muted-foreground', label: status };
     }
   };
@@ -64,7 +76,7 @@ function BookingCard({ booking }: { booking: any }) {
       });
   };
 
-  const status = getStatusConfig(booking.status);
+  const status = getStatusConfig(effectiveStatus);
 
   if (isLoading) return <div className="h-64 bg-white rounded-3xl animate-pulse border" />;
 
@@ -129,7 +141,7 @@ function BookingCard({ booking }: { booking: any }) {
 
             <div className="flex flex-wrap items-center justify-between gap-6 pt-10 border-t border-slate-50">
               <div className="flex gap-3">
-                {booking.status === 'Upcoming' && (
+                {effectiveStatus === 'Upcoming' && (
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[11px] bg-[#0F172A] hover:bg-slate-800 text-white shadow-xl shadow-slate-900/10">
@@ -169,7 +181,7 @@ function BookingCard({ booking }: { booking: any }) {
                     </DialogContent>
                   </Dialog>
                 )}
-                {booking.status === 'Cancelled' && (
+                {(effectiveStatus === 'Cancelled' || effectiveStatus === 'No-show') && (
                   <Button asChild className="rounded-2xl h-14 px-8 font-black uppercase tracking-widest text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-500/20">
                     <Link href={`/stations/${booking.stationId}`}>
                       <RefreshCcw className="mr-2 h-5 w-5" />
@@ -182,7 +194,7 @@ function BookingCard({ booking }: { booking: any }) {
                  <Button variant="ghost" className="text-slate-400 hover:text-slate-600 font-black uppercase tracking-widest text-[10px] h-12 px-6">
                    Get Help
                  </Button>
-                 {booking.status === 'Upcoming' && (
+                 {effectiveStatus === 'Upcoming' && (
                    <Button 
                     variant="ghost" 
                     className="text-red-500 hover:bg-red-50 font-black uppercase tracking-widest text-[10px] h-12 px-6"
@@ -203,11 +215,14 @@ function BookingCard({ booking }: { booking: any }) {
 export default function BookingsPage() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState('active');
+  const [now, setNow] = useState(new Date());
   const db = useFirestore();
   const { user } = useUser();
 
   useEffect(() => {
     setMounted(true);
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
   }, []);
 
   const bookingsQuery = useMemoFirebase(() => {
@@ -217,9 +232,14 @@ export default function BookingsPage() {
 
   const { data: allBookings, isLoading } = useCollection(bookingsQuery);
 
-  const filteredBookings = (allBookings || []).filter(b => {
-    if (activeTab === 'active') return ['Upcoming', 'Checked-in', 'In Progress'].includes(b.status);
-    return ['Completed', 'No-show', 'Cancelled'].includes(b.status);
+  const processedBookings = (allBookings || []).map(b => {
+    const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
+    return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+  });
+
+  const filteredBookings = processedBookings.filter(b => {
+    if (activeTab === 'active') return ['Upcoming', 'Checked-in', 'In Progress'].includes(b.effectiveStatus);
+    return ['Completed', 'No-show', 'Cancelled'].includes(b.effectiveStatus);
   });
 
   return (
@@ -236,9 +256,9 @@ export default function BookingsPage() {
         <Tabs defaultValue="active" onValueChange={setActiveTab} className="space-y-10">
           <TabsList className="bg-slate-100 p-1.5 rounded-2xl inline-flex w-auto border border-slate-200">
             <TabsTrigger value="active" className="px-10 py-3 rounded-xl font-black uppercase tracking-widest text-[10px] data-[state=active]:bg-white data-[state=active]:shadow-xl transition-all">
-              Active Reserves {(allBookings || []).filter(b => ['Upcoming', 'Checked-in'].includes(b.status)).length > 0 && (
+              Active Reserves {processedBookings.filter(b => ['Upcoming', 'Checked-in'].includes(b.effectiveStatus)).length > 0 && (
                 <Badge className="ml-2 bg-emerald-500 text-white border-none h-5 w-5 p-0 flex items-center justify-center text-[8px] rounded-full">
-                  {(allBookings || []).filter(b => ['Upcoming', 'Checked-in'].includes(b.status)).length}
+                  {processedBookings.filter(b => ['Upcoming', 'Checked-in'].includes(b.effectiveStatus)).length}
                 </Badge>
               )}
             </TabsTrigger>
