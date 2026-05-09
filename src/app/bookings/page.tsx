@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2, RefreshCcw } from 'lucide-react'
+import { Calendar, Clock, MapPin, QrCode, Ticket, Loader2, RefreshCcw, User } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useState, useEffect } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
@@ -105,6 +105,12 @@ function BookingCard({ booking }: { booking: any }) {
                     {booking.type} UNIT
                   </Badge>
                   <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">#{booking.uniqueBookingId}</span>
+                  <div className="flex items-center gap-1.5 ml-2">
+                    <div className="h-4 w-4 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center font-bold text-[8px] text-emerald-600">
+                      {(booking.userName || 'D').charAt(0).toUpperCase()}
+                    </div>
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{booking.userName || 'Driver Identity'}</span>
+                  </div>
                 </div>
                 <h3 className="text-3xl font-bold font-headline text-slate-900 tracking-tight">{station?.name}</h3>
                 <div className="flex items-center text-slate-500 gap-2 mt-2 font-medium">
