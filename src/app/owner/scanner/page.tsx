@@ -7,11 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { 
   Scan, 
-  Camera, 
   X, 
   CheckCircle2, 
   User, 
-  Ticket, 
   Zap, 
   Search, 
   Loader2, 
@@ -22,13 +20,15 @@ import {
   ShieldCheck,
   Phone,
   Building2,
-  UserPlus
+  UserPlus,
+  Camera
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
+import { Html5Qrcode } from 'html5-qrcode'
 
 export default function ScannerPage() {
   const { toast } = useToast();
@@ -39,7 +39,7 @@ export default function ScannerPage() {
   const [scannedResult, setScannedResult] = useState<any>(null);
   const [bookingIdInput, setBookingIdInput] = useState('');
   const [isValidating, setIsValidating] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
 
   // Redundant owner check
   const ownerRoleRef = useMemoFirebase(() => {
@@ -47,34 +47,6 @@ export default function ScannerPage() {
     return doc(db, 'user_roles_station_owners', user.uid);
   }, [db, user]);
   const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
-
-  useEffect(() => {
-    if (isScanning) {
-      const getCameraPermission = async () => {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-          setHasCameraPermission(true);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings to use the scanner.',
-          });
-        }
-      };
-      getCameraPermission();
-    } else {
-      if (videoRef.current?.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
-    }
-  }, [isScanning, toast]);
 
   const handleValidate = async (idToSearch: string) => {
     if (!db || !idToSearch || !user || !ownerRole) return;
@@ -131,6 +103,62 @@ export default function ScannerPage() {
       toast({ variant: "destructive", title: "Network Error", description: "Could not reach the verification server." });
     } finally {
       setIsValidating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isScanning) {
+      const startScanner = async () => {
+        try {
+          const scanner = new Html5Qrcode("reader");
+          scannerRef.current = scanner;
+          
+          await scanner.start(
+            { facingMode: "environment" },
+            {
+              fps: 10,
+              qrbox: { width: 250, height: 250 },
+            },
+            (decodedText) => {
+              // Successfully scanned
+              handleValidate(decodedText);
+              stopScanner();
+            },
+            () => {
+              // Frame scan failed, just ignore
+            }
+          );
+          setHasCameraPermission(true);
+        } catch (error) {
+          console.error("Scanner Error:", error);
+          setHasCameraPermission(false);
+          setIsScanning(false);
+          toast({
+            variant: 'destructive',
+            title: 'Scanner Error',
+            description: 'Failed to access camera. Please ensure permissions are granted.',
+          });
+        }
+      };
+
+      startScanner();
+    } else {
+      stopScanner();
+    }
+
+    return () => {
+      stopScanner();
+    };
+  }, [isScanning]);
+
+  const stopScanner = async () => {
+    if (scannerRef.current && scannerRef.current.isScanning) {
+      try {
+        await scannerRef.current.stop();
+        scannerRef.current = null;
+      } catch (e) {
+        console.error("Error stopping scanner", e);
+      }
     }
   };
 
@@ -231,17 +259,9 @@ export default function ScannerPage() {
             <CardContent className="p-0">
               {isScanning ? (
                 <div className="aspect-video lg:aspect-square bg-slate-950 flex flex-col items-center justify-center relative group">
-                  <video 
-                    ref={videoRef} 
-                    className="w-full h-full object-cover opacity-80" 
-                    autoPlay 
-                    muted 
-                    playsInline
-                  />
-                  <div className="absolute inset-16 border-2 border-emerald-500 rounded-3xl opacity-40 animate-pulse pointer-events-none" />
-                  <div className="h-1 w-full max-w-[70%] bg-emerald-400 absolute top-1/2 -translate-y-1/2 shadow-[0_0_20px_rgba(52,211,153,0.8)] animate-bounce pointer-events-none" />
+                  <div id="reader" className="w-full h-full overflow-hidden" />
                   
-                  <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+                  <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 z-10">
                     <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span className="text-[10px] font-black text-white uppercase tracking-widest">Live Security Feed</span>
                   </div>
@@ -249,14 +269,14 @@ export default function ScannerPage() {
                   <Button 
                     variant="secondary" 
                     size="sm" 
-                    className="absolute bottom-6 rounded-2xl h-10 px-6 font-black uppercase tracking-widest text-[10px] bg-white/10 text-white hover:bg-white/20 backdrop-blur-md border-none"
+                    className="absolute bottom-6 rounded-2xl h-10 px-6 font-black uppercase tracking-widest text-[10px] bg-white/10 text-white hover:bg-white/20 backdrop-blur-md border-none z-10"
                     onClick={() => setIsScanning(false)}
                   >
                     <X className="mr-2 h-4 w-4" /> Terminate Stream
                   </Button>
 
                   {hasCameraPermission === false && (
-                    <div className="absolute inset-0 bg-slate-900/95 backdrop-blur-xl p-10 flex flex-col items-center justify-center text-center gap-4">
+                    <div className="absolute inset-0 bg-slate-900/95 backdrop-blur-xl p-10 flex flex-col items-center justify-center text-center gap-4 z-20">
                       <AlertCircle className="h-12 w-12 text-red-500" />
                       <p className="text-white font-bold">Hardware Access Required</p>
                       <p className="text-slate-400 text-sm">Please enable camera permissions to use the optical scanner.</p>
