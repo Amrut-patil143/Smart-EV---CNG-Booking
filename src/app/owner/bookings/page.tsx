@@ -52,6 +52,7 @@ export default function OwnerBookingsPage() {
     
     return allBookings.map(b => {
       const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
+      // Prioritize the name stored in the reservation document
       const displayIdentity = b.userName || `Identity: ${b.userId?.substring(0, 8)}`;
       return { 
         ...b, 
