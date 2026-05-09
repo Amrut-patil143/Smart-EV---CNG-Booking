@@ -7,26 +7,26 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Search, MapPin, Zap, Star, Filter, Loader2, Fuel as FuelIcon, Navigation } from 'lucide-react'
-import { useState, useEffect, Suspense, useMemo } from 'react'
+import { useState, useEffect, Suspense, useMemo, use } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
 import { collection, query, where } from 'firebase/firestore'
 import { calculateDistance } from '@/lib/utils'
 
-function StationsListContent() {
+function StationsListContent({ searchParams }: { searchParams: Promise<{ lat?: string, lng?: string, maxDist?: string }> }) {
   const db = useFirestore();
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const params = use(searchParams);
   const { user, isUserLoading } = useUser();
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'EV' | 'CNG'>('ALL');
   const [currentCoords, setCurrentCoords] = useState<{lat: number, lng: number} | null>(null);
 
-  const userLatParam = searchParams.get('lat');
-  const userLngParam = searchParams.get('lng');
-  const maxDist = searchParams.get('maxDist');
+  const userLatParam = params.lat;
+  const userLngParam = params.lng;
+  const maxDist = params.maxDist;
 
   useEffect(() => {
     setMounted(true);
@@ -198,10 +198,10 @@ function StationsListContent() {
   )
 }
 
-export default function StationsListPage() {
+export default function StationsListPage({ searchParams }: { searchParams: Promise<{ lat?: string, lng?: string, maxDist?: string }> }) {
   return (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>}>
-      <StationsListContent />
+      <StationsListContent searchParams={searchParams} />
     </Suspense>
   )
 }

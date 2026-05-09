@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
 import { MapPin, Zap, Fuel, ArrowLeft, Clock, ShieldCheck, Loader2, AlertCircle, Car } from 'lucide-react'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, use } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useDoc, useMemoFirebase, useUser, useCollection } from '@/firebase'
@@ -18,8 +18,8 @@ import { FirestorePermissionError } from '@/firebase/errors'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-export default function StationDetailsPage() {
-  const { id } = useParams();
+export default function StationDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
   const router = useRouter();
   const { toast } = useToast();
   const db = useFirestore();
@@ -27,7 +27,7 @@ export default function StationDetailsPage() {
   
   const stationRef = useMemoFirebase(() => {
     if (!db || !id) return null;
-    return doc(db, 'stations', id as string);
+    return doc(db, 'stations', id);
   }, [db, id]);
 
   const { data: station, isLoading } = useDoc(stationRef);
