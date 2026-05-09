@@ -20,7 +20,9 @@ import {
   Clock,
   CreditCard,
   ShieldCheck,
-  ChevronRight
+  Phone,
+  Building2,
+  UserPlus
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
@@ -103,7 +105,24 @@ export default function ScannerPage() {
             description: `This booking is already ${data.status.toLowerCase()}.`
           });
         } else {
-          setScannedResult({ ...data, id: bookingDoc.id });
+          // Perform full audit: Fetch User and Station details
+          const [userDoc, stationDoc] = await Promise.all([
+            getDoc(doc(db, 'users', data.userId)),
+            getDoc(doc(db, 'stations', data.stationId))
+          ]);
+
+          const userData = userDoc.data();
+          const stationData = stationDoc.data();
+
+          setScannedResult({ 
+            ...data, 
+            id: bookingDoc.id,
+            userPhone: userData?.phoneNumber || 'Not provided',
+            userJoined: userData?.createdAt || null,
+            stationName: stationData?.name || 'Unknown Station',
+            stationAddress: stationData?.address || 'N/A'
+          });
+          
           setIsScanning(false);
           toast({ title: "Booking Verified", description: "Identity confirmed in the energy grid." });
         }
@@ -148,8 +167,6 @@ export default function ScannerPage() {
         updatedAt: serverTimestamp()
       });
 
-      const userDoc = await getDoc(doc(db, 'users', scannedResult.userId));
-      const userData = userDoc.data();
       const notificationId = doc(collection(db, 'users', scannedResult.userId, 'notifications')).id;
       
       await setDoc(doc(db, 'users', scannedResult.userId, 'notifications', notificationId), {
@@ -158,7 +175,7 @@ export default function ScannerPage() {
         title: "Check-in Successful",
         message: `Your session is now active at ${stationDoc.data().name}. Please use ${assignedPort}.`,
         type: 'reminder',
-        sentToPhone: userData?.phoneNumber || 'Not provided',
+        sentToPhone: scannedResult.userPhone || 'Not provided',
         status: 'unread',
         createdAt: new Date().toISOString()
       });
@@ -186,7 +203,7 @@ export default function ScannerPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in duration-700">
+    <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
           <div className="flex items-center gap-2 mb-2">
@@ -256,10 +273,10 @@ export default function ScannerPage() {
                           <CheckCircle2 className="h-8 w-8 text-white" />
                         </div>
                         <div>
-                          <h2 className="text-3xl font-bold font-headline tracking-tight text-slate-900 leading-tight">Identity Verified</h2>
+                          <h2 className="text-3xl font-bold font-headline tracking-tight text-slate-900 leading-tight">Audit Authorized</h2>
                           <div className="flex items-center gap-2 mt-1">
                             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Active Network Match</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Validated Network Match</span>
                           </div>
                         </div>
                       </div>
@@ -272,8 +289,8 @@ export default function ScannerPage() {
                   <div className="p-8 lg:p-12 space-y-12">
                     <section className="space-y-6">
                       <div className="flex items-center gap-2">
-                        <Ticket className="h-4 w-4 text-slate-300" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Booking Summary</span>
+                        <User className="h-4 w-4 text-slate-300" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Consumer Identity</span>
                       </div>
                       
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -282,9 +299,58 @@ export default function ScannerPage() {
                             <User className="h-5 w-5 text-emerald-600" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Consumer Identity</p>
-                            <p className="font-bold text-slate-900 truncate">{scannedResult.userName || `User ${scannedResult.userId.substring(0, 6)}`}</p>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Full Name</p>
+                            <p className="font-bold text-slate-900 truncate">{scannedResult.userName}</p>
                             <p className="text-[10px] text-slate-500 truncate">{scannedResult.userEmail}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <Phone className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Verified Mobile</p>
+                            <p className="font-bold text-slate-900">{scannedResult.userPhone}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <UserPlus className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Network Joined</p>
+                            <p className="font-bold text-slate-900">{scannedResult.userJoined ? new Date(scannedResult.userJoined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Account UID</p>
+                            <p className="font-bold text-slate-900 tracking-tighter text-xs font-mono">{scannedResult.userId.substring(0, 12)}...</p>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="space-y-6">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-slate-300" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Node Infrastructure</span>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
+                          <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                            <Building2 className="h-5 w-5 text-emerald-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Station Name</p>
+                            <p className="font-bold text-slate-900 truncate">{scannedResult.stationName}</p>
                           </div>
                         </div>
 
@@ -293,7 +359,7 @@ export default function ScannerPage() {
                             <Zap className="h-5 w-5 text-emerald-600" />
                           </div>
                           <div>
-                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Energy Resource</p>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Resource Type</p>
                             <p className="font-bold text-slate-900">{scannedResult.type} Station</p>
                           </div>
                         </div>
@@ -303,18 +369,18 @@ export default function ScannerPage() {
                             <Calendar className="h-5 w-5 text-emerald-600" />
                           </div>
                           <div>
-                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Schedule</p>
-                            <p className="font-bold text-slate-900">{new Date(scannedResult.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} • {new Date(scannedResult.dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Scheduled Date</p>
+                            <p className="font-bold text-slate-900">{new Date(scannedResult.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-5 p-6 bg-slate-50 rounded-[1.5rem] border border-slate-100 group hover:bg-white hover:shadow-xl transition-all duration-300">
                           <div className="h-12 w-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
-                            <Ticket className="h-5 w-5 text-emerald-600" />
+                            <Clock className="h-5 w-5 text-emerald-600" />
                           </div>
                           <div>
-                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Network ID</p>
-                            <p className="font-bold text-slate-900 tracking-tighter">{scannedResult.uniqueBookingId}</p>
+                            <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Reserved Time</p>
+                            <p className="font-bold text-slate-900">{new Date(scannedResult.dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                           </div>
                         </div>
                       </div>
@@ -325,19 +391,19 @@ export default function ScannerPage() {
                         <CreditCard className="h-4 w-4 text-slate-300" />
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Financial Clearance</span>
                       </div>
-                      <div className="p-6 bg-slate-900 rounded-[1.5rem] text-white flex items-center justify-between">
-                         <div className="flex items-center gap-4">
-                           <div className={cn("h-10 w-10 rounded-full flex items-center justify-center", scannedResult.isPrepaid ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400")}>
-                             {scannedResult.isPrepaid ? <CheckCircle2 className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+                      <div className="p-8 bg-slate-900 rounded-[2rem] text-white flex flex-col md:flex-row items-center justify-between gap-6">
+                         <div className="flex items-center gap-5">
+                           <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center shadow-inner", scannedResult.isPrepaid ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400")}>
+                             {scannedResult.isPrepaid ? <CheckCircle2 className="h-7 w-7" /> : <Clock className="h-7 w-7" />}
                            </div>
                            <div>
-                             <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Settlement Status</p>
-                             <p className="font-bold text-lg">{scannedResult.isPrepaid ? "Prepaid Verified" : "Postpaid Settlement"}</p>
+                             <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Settlement Protocol</p>
+                             <p className="font-bold text-xl">{scannedResult.isPrepaid ? "Prepaid Verified" : "Postpaid Settlement"}</p>
                            </div>
                          </div>
-                         <div className="text-right">
-                           <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Estimated Yield</p>
-                           <p className="text-2xl font-black font-headline">₹{(scannedResult.amountDue || 240).toFixed(2)}</p>
+                         <div className="text-center md:text-right">
+                           <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Grid Yield (Est)</p>
+                           <p className="text-4xl font-black font-headline text-emerald-400">₹{(scannedResult.amountDue || 240).toFixed(2)}</p>
                          </div>
                       </div>
                     </section>
@@ -349,14 +415,14 @@ export default function ScannerPage() {
                         onClick={() => setScannedResult(null)}
                         disabled={isValidating}
                       >
-                        Dismiss Pass
+                        Dismiss Audit
                       </Button>
                       <Button 
-                        className="flex-2 rounded-2xl h-16 text-sm font-black uppercase tracking-[0.2em] bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl shadow-emerald-600/20 transition-all" 
+                        className="flex-2 rounded-2xl h-16 text-sm font-black uppercase tracking-[0.2em] bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xl shadow-emerald-500/20 transition-all" 
                         onClick={handleCheckIn}
                         disabled={isValidating}
                       >
-                        {isValidating ? <Loader2 className="animate-spin h-5 w-5" /> : "Deploy Unit & Check-In"}
+                        {isValidating ? <Loader2 className="animate-spin h-5 w-5" /> : "Verify Identity & Check-In"}
                       </Button>
                     </div>
                   </div>
@@ -368,10 +434,10 @@ export default function ScannerPage() {
                     <Camera className="h-24 w-24 text-emerald-600/20 relative z-10" />
                   </div>
                   <h3 className="text-2xl font-bold font-headline mb-3 text-slate-900">Awaiting Pass</h3>
-                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4 max-sm">Initialize the optical scanner to verify customer access passes and automatically assign available hardware units.</p>
+                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4 max-sm">Initialize the optical scanner to perform a full identity audit and auto-assign hardware hardware units.</p>
                   <Button 
                     size="lg" 
-                    className="rounded-2xl px-14 h-16 text-xs font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white transition-all hover:scale-105" 
+                    className="rounded-2xl px-14 h-16 text-xs font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30 text-white transition-all hover:scale-105" 
                     onClick={() => setIsScanning(true)}
                   >
                     <Scan className="mr-3 h-5 w-5" /> Start Optical Scanner
