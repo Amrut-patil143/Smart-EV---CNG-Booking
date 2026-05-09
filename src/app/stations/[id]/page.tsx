@@ -97,7 +97,7 @@ export default function StationDetailsPage() {
     setBookingLoading(true);
     
     try {
-      // Fetch user profile to get phone number for notification
+      // Fetch user profile to get details for the booking record
       const userDoc = await getDoc(doc(db, 'users', user.uid));
       const userData = userDoc.data();
 
@@ -107,6 +107,8 @@ export default function StationDetailsPage() {
       const bookingData = {
         id: bookingId,
         userId: user.uid,
+        userName: userData ? `${userData.firstName} ${userData.lastName}` : (user.displayName || 'Unknown Driver'),
+        userEmail: user.email,
         ownerId: station.ownerId,
         stationId: station.id,
         slotId: slot.replace(/\s/g, '-').toLowerCase(),

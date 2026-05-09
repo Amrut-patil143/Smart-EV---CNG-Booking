@@ -15,8 +15,8 @@ import {
 } from '@/components/ui/table'
 import { Search, Filter, MoreVertical, Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, where, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function OwnerBookingsPage() {
@@ -30,18 +30,26 @@ export default function OwnerBookingsPage() {
     setMounted(true);
   }, []);
 
-  const bookingsQuery = useMemoFirebase(() => {
+  // Redundant owner check
+  const ownerRoleRef = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Filtering by ownerId ensures the owner only sees bookings for their stations
-    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
+    return doc(db, 'user_roles_station_owners', user.uid);
   }, [db, user]);
+  const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
+
+  const bookingsQuery = useMemoFirebase(() => {
+    if (!db || !user || !ownerRole) return null;
+    return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
+  }, [db, user, ownerRole]);
 
   const { data: allBookings, isLoading } = useCollection(bookingsQuery);
 
   const filteredBookings = (allBookings || []).filter(b => {
     const matchesStatus = filter === 'All' || b.status === filter;
-    const matchesSearch = b.uniqueBookingId.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          b.userId.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = 
+      (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      (b.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
@@ -54,6 +62,13 @@ export default function OwnerBookingsPage() {
       default: return 'bg-muted text-muted-foreground';
     }
   };
+
+  if (!mounted || isRoleCheckLoading) return (
+    <div className="p-32 flex flex-col items-center justify-center gap-4">
+      <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      <p className="text-xs font-black uppercase tracking-widest text-slate-300">Synchronizing Identity...</p>
+    </div>
+  );
 
   return (
     <div className="space-y-12 animate-in fade-in duration-700">
@@ -70,8 +85,8 @@ export default function OwnerBookingsPage() {
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <Input 
-              placeholder="Search by ID or User..." 
-              className="pl-12 h-14 w-[300px] rounded-2xl border-none bg-white shadow-sm font-medium" 
+              placeholder="Search by ID, Name or Email..." 
+              className="pl-12 h-14 w-[350px] rounded-2xl border-none bg-white shadow-sm font-medium" 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -135,15 +150,18 @@ export default function OwnerBookingsPage() {
                     <TableCell className="py-6">
                       <div className="flex items-center gap-3">
                         <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center font-black text-slate-400 text-xs shadow-inner">
-                          {booking.userId.charAt(0).toUpperCase()}
+                          {(booking.userName || 'D').charAt(0).toUpperCase()}
                         </div>
-                        <span className="font-bold text-slate-700 text-sm">System User</span>
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-700 text-sm">{booking.userName || 'Driver'}</span>
+                          <span className="text-[10px] text-slate-400 font-medium">{booking.userEmail}</span>
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">
                       <div className="flex flex-col">
-                        <span className="font-bold text-slate-900 text-sm">{mounted ? new Date(booking.dateTime).toLocaleDateString() : '...'}</span>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{mounted ? new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}</span>
+                        <span className="font-bold text-slate-900 text-sm">{new Date(booking.dateTime).toLocaleDateString()}</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{new Date(booking.dateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">

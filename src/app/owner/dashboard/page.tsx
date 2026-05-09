@@ -16,8 +16,8 @@ import {
 } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
+import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
+import { collection, query, where, doc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
 export default function OwnerDashboardPage() {
@@ -29,18 +29,25 @@ export default function OwnerDashboardPage() {
     setMounted(true);
   }, []);
 
+  // Redundant owner check for safe queries
+  const ownerRoleRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'user_roles_station_owners', user.uid);
+  }, [db, user]);
+  const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
+
   // Fetch Owner's Stations
   const stationsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !ownerRole) return null;
     return query(collection(db, 'stations'), where('ownerId', '==', user.uid));
-  }, [db, user]);
+  }, [db, user, ownerRole]);
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
 
   // Fetch Bookings for these stations
   const bookingsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user || !ownerRole) return null;
     return query(collection(db, 'bookings'), where('ownerId', '==', user.uid));
-  }, [db, user]);
+  }, [db, user, ownerRole]);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
   const processedBookings = useMemo(() => {
@@ -56,12 +63,10 @@ export default function OwnerDashboardPage() {
     const totalStations = stations?.length || 0;
     const totalBookings = allBookings?.length || 0;
     
-    // Simple mock calculation for earnings based on completed bookings
     const totalEarnings = (allBookings || [])
       .filter(b => b.status === 'Completed' || b.status === 'Upcoming')
-      .reduce((acc, curr) => acc + (20 * 12), 0); // Mock rate: 20 per unit * 12 units
+      .reduce((acc, curr) => acc + (20 * 12), 0);
 
-    // Mock occupancy calculation
     const avgOccupancy = totalStations > 0 ? 68 : 0;
 
     return [
@@ -72,7 +77,7 @@ export default function OwnerDashboardPage() {
     ];
   }, [stations, allBookings]);
 
-  if (!mounted) return (
+  if (!mounted || isRoleCheckLoading) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center">
       <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
     </div>
@@ -129,18 +134,19 @@ export default function OwnerDashboardPage() {
                   <div className="flex items-center gap-4">
                     <Avatar className="h-10 w-10 border border-slate-100 bg-emerald-50 rounded-full flex items-center justify-center">
                       <AvatarFallback className="bg-emerald-50 text-emerald-600 font-bold text-xs">
-                        {booking.userId.charAt(0).toUpperCase()}
+                        {(booking.userName || 'D').charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="font-bold text-slate-900 text-sm">User {booking.userId.substring(0, 8)}</p>
+                      <p className="font-bold text-slate-900 text-sm">{booking.userName || "Driver"}</p>
+                      <p className="text-[10px] font-medium text-slate-400 mt-0.5">{booking.userEmail}</p>
                       <p className="text-xs font-medium text-slate-400 mt-0.5">
                         {stations?.find(s => s.id === booking.stationId)?.name || "Station"}
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] font-bold text-slate-400">{new Date(booking.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <p className="text-[11px] font-bold text-slate-400">{new Date(booking.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
                     <Badge variant="secondary" className={cn(
                       "mt-1.5 border-none text-[10px] px-3 font-bold uppercase tracking-wider",
                       booking.status === 'Upcoming' ? "bg-emerald-50 text-emerald-600" :

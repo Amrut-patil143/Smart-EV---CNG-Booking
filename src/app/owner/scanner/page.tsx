@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useToast } from '@/hooks/use-toast'
-import { useFirestore, useUser } from '@/firebase'
+import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +38,13 @@ export default function ScannerPage() {
   const [bookingIdInput, setBookingIdInput] = useState('');
   const [isValidating, setIsValidating] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Redundant owner check
+  const ownerRoleRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'user_roles_station_owners', user.uid);
+  }, [db, user]);
+  const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
 
   useEffect(() => {
     if (isScanning) {
@@ -68,7 +75,7 @@ export default function ScannerPage() {
   }, [isScanning, toast]);
 
   const handleValidate = async (idToSearch: string) => {
-    if (!db || !idToSearch || !user) return;
+    if (!db || !idToSearch || !user || !ownerRole) return;
     setIsValidating(true);
     try {
       const normalizedId = idToSearch.trim().toUpperCase();
@@ -170,6 +177,14 @@ export default function ScannerPage() {
     }
   };
 
+  if (isRoleCheckLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
@@ -268,7 +283,8 @@ export default function ScannerPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Consumer Identity</p>
-                            <p className="font-bold text-slate-900 truncate">User {scannedResult.userId.substring(0, 8)}</p>
+                            <p className="font-bold text-slate-900 truncate">{scannedResult.userName || "Driver"}</p>
+                            <p className="text-[10px] text-slate-500 truncate">{scannedResult.userEmail}</p>
                           </div>
                         </div>
 
