@@ -52,12 +52,17 @@ export default function OwnerBookingsPage() {
     
     return allBookings.map(b => {
       const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
-      return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+      const displayIdentity = b.userName || `Identity: ${b.userId?.substring(0, 8)}`;
+      return { 
+        ...b, 
+        effectiveStatus: isExpired ? 'No-show' : b.status,
+        displayIdentity
+      };
     }).filter(b => {
       const matchesStatus = filter === 'All' || b.effectiveStatus === filter;
       const matchesSearch = 
         (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-        (b.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (b.displayIdentity || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (b.userId || '').toLowerCase().includes(searchTerm.toLowerCase());
       return matchesStatus && matchesSearch;
@@ -167,10 +172,10 @@ export default function OwnerBookingsPage() {
                     <TableCell className="py-6">
                       <div className="flex items-center gap-3">
                         <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-black text-blue-600 text-xs shadow-sm">
-                          {(booking.userName || booking.userId || 'U').charAt(0).toUpperCase()}
+                          {(booking.displayIdentity || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-bold text-slate-700 text-sm">{booking.userName || 'Member'}</span>
+                          <span className="font-bold text-slate-700 text-sm">{booking.displayIdentity}</span>
                         </div>
                       </div>
                     </TableCell>

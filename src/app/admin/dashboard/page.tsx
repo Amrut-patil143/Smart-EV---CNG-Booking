@@ -97,15 +97,21 @@ export default function AdminDashboardPage() {
   const { data: stations, isLoading: isStationsLoading } = useCollection(stationsQuery);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
-  // In-memory sort for recent bookings
+  // In-memory sort for recent bookings with Identity Lookup
   const recentBookings = useMemo(() => {
     if (!allBookings) return [];
     return [...allBookings].sort((a, b) => {
       const dateA = a.createdAt?.seconds || 0;
       const dateB = b.createdAt?.seconds || 0;
       return dateB - dateA;
-    }).slice(0, 3);
-  }, [allBookings]);
+    }).slice(0, 3).map(b => {
+      const associatedUser = users?.find(u => u.id === b.userId);
+      const displayName = associatedUser 
+        ? `${associatedUser.firstName} ${associatedUser.lastName}` 
+        : (b.userName || `User ${b.userId?.substring(0, 8)}`);
+      return { ...b, displayIdentity: displayName };
+    });
+  }, [allBookings, users]);
 
   const stats = [
     { title: "Total Users", value: users?.length || "...", icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
@@ -264,10 +270,10 @@ export default function AdminDashboardPage() {
                        <td className="px-6 py-4">
                          <div className="flex items-center gap-2">
                            <div className="h-6 w-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-[8px] text-blue-600">
-                             {(b.userName || b.userId || '?').charAt(0).toUpperCase()}
+                             {(b.displayIdentity || '?').charAt(0).toUpperCase()}
                            </div>
                            <div className="flex flex-col">
-                             <span className="font-bold text-xs text-slate-700">{b.userName || 'Member'}</span>
+                             <span className="font-bold text-xs text-slate-700">{b.displayIdentity}</span>
                              <span className="text-[8px] text-slate-400">ID: {b.userId?.substring(0,8)}</span>
                            </div>
                          </div>

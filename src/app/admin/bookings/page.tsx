@@ -66,19 +66,35 @@ export default function AdminBookingsAuditPage() {
   }, [db, user, adminRole, selectedStationId]);
   const { data: allBookings, isLoading: isBookingsLoading } = useCollection(bookingsQuery);
 
-  // 3. Process data in memory (Filter + Sort + Expiry Check)
+  // 3. Fetch Users for identity lookup (Admins only)
+  const usersQuery = useMemoFirebase(() => {
+    if (!db || !user || !adminRole) return null;
+    return collection(db, 'users');
+  }, [db, user, adminRole]);
+  const { data: users } = useCollection(usersQuery);
+
+  // 4. Process data in memory (Filter + Sort + Expiry Check)
   const filteredBookings = useMemo(() => {
     if (!allBookings) return [];
     
     const processed = allBookings.map(b => {
       const isExpired = b.status === 'Upcoming' && new Date(b.dateTime) < now;
-      return { ...b, effectiveStatus: isExpired ? 'No-show' : b.status };
+      const associatedUser = users?.find(u => u.id === b.userId);
+      const displayName = associatedUser 
+        ? `${associatedUser.firstName} ${associatedUser.lastName}` 
+        : (b.userName || `User ${b.userId?.substring(0, 8)}`);
+      
+      return { 
+        ...b, 
+        effectiveStatus: isExpired ? 'No-show' : b.status,
+        displayIdentity: displayName
+      };
     });
 
     // Filter
     const results = processed.filter(b => {
       const bId = b.uniqueBookingId?.toLowerCase() || '';
-      const uName = b.userName?.toLowerCase() || '';
+      const uName = b.displayIdentity?.toLowerCase() || '';
       const uId = b.userId?.toLowerCase() || '';
       const term = searchTerm.toLowerCase();
       return bId.includes(term) || uId.includes(term) || uName.includes(term);
@@ -90,7 +106,7 @@ export default function AdminBookingsAuditPage() {
       const dateB = b.createdAt?.seconds || 0;
       return dateB - dateA;
     });
-  }, [allBookings, searchTerm, now]);
+  }, [allBookings, users, searchTerm, now]);
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -233,10 +249,10 @@ export default function AdminBookingsAuditPage() {
                         <TableCell className="py-4">
                           <div className="flex items-center gap-2">
                              <div className="h-7 w-7 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center font-black text-[9px] text-blue-600 shadow-sm">
-                               {(booking.userName || booking.userId || '?').charAt(0).toUpperCase()}
+                               {(booking.displayIdentity || '?').charAt(0).toUpperCase()}
                              </div>
                              <div className="flex flex-col">
-                               <span className="text-xs font-bold text-slate-700">{booking.userName || 'Member'}</span>
+                               <span className="text-xs font-bold text-slate-700">{booking.displayIdentity}</span>
                                <span className="text-[9px] text-slate-400">ID: {(booking.userId || '').substring(0, 8)}</span>
                              </div>
                           </div>
@@ -266,9 +282,9 @@ export default function AdminBookingsAuditPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="px-6 py-4 text-right">
-                           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-300 hover:text-slate-900 transition-all">
+                           <button className="h-8 w-8 rounded-lg text-slate-300 hover:text-slate-900 transition-all flex items-center justify-center">
                              <MoreHorizontal className="h-4 w-4" />
-                           </Button>
+                           </button>
                         </TableCell>
                       </TableRow>
                     ))}
