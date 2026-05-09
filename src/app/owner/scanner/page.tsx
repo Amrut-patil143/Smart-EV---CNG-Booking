@@ -180,6 +180,7 @@ export default function ScannerPage() {
       
       const totalPoints = stationDoc.data().totalPoints || 1;
       
+      // Simulate hardware allocation
       const q = query(
         collection(db, 'bookings'), 
         where('stationId', '==', scannedResult.stationId),
@@ -204,8 +205,8 @@ export default function ScannerPage() {
         updatedAt: serverTimestamp()
       });
 
+      // Notify User
       const notificationId = doc(collection(db, 'users', scannedResult.userId, 'notifications')).id;
-      
       await setDoc(doc(db, 'users', scannedResult.userId, 'notifications', notificationId), {
         id: notificationId,
         userId: scannedResult.userId,
