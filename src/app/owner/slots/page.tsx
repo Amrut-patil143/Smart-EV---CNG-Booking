@@ -61,9 +61,10 @@ export default function OwnerSlotsPage() {
   const { data: stations } = useCollection(stationsQuery);
 
   const slotsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    // CRITICAL FIX: Guard the query with user presence to prevent permission errors on mount
+    if (!db || !user) return null;
     return query(collection(db, 'slots'), orderBy('startTime', 'asc'));
-  }, [db]);
+  }, [db, user]);
   const { data: slots, isLoading } = useCollection(slotsQuery);
 
   const ownerSlots = useMemo(() => {
@@ -285,7 +286,7 @@ export default function OwnerSlotsPage() {
                           <Badge className={cn(
                             "rounded-full px-3 py-1 font-black text-[8px] uppercase tracking-wider border-none",
                             isExpired ? "bg-slate-100 text-slate-400" :
-                            isFull ? "bg-red-500 text-white" : "bg-emerald-500 text-white"
+                            isFull ? "bg-red-50 text-white" : "bg-emerald-500 text-white"
                           )}>
                             {isExpired ? 'Expired' : isFull ? 'Sold Out' : 'Available'}
                           </Badge>
