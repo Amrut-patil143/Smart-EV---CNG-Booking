@@ -53,7 +53,6 @@ export function OwnerSidebar() {
     { name: 'Slots', icon: Clock, href: '/owner/slots' },
     { name: 'Bookings', icon: Ticket, href: '/owner/bookings' },
     { name: 'QR Scanner', icon: Scan, href: '/owner/scanner' },
-    { name: 'Active Sessions', icon: Activity, href: '/owner/sessions' },
     { name: 'Earnings', icon: DollarSign, href: '/owner/earnings' },
     { name: 'Settings', icon: Settings, href: '/owner/settings' },
   ];
