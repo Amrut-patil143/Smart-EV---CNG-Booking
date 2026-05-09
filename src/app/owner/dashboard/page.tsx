@@ -134,11 +134,11 @@ export default function OwnerDashboardPage() {
                   <div className="flex items-center gap-4">
                     <Avatar className="h-10 w-10 border border-slate-100 bg-emerald-50 rounded-full flex items-center justify-center">
                       <AvatarFallback className="bg-emerald-50 text-emerald-600 font-bold text-xs">
-                        {(booking.userName || 'D').charAt(0).toUpperCase()}
+                        {(booking.userName || booking.userId || 'U').charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="font-bold text-slate-900 text-sm">{booking.userName || "Driver"}</p>
+                      <p className="font-bold text-slate-900 text-sm">{booking.userName || `User ${booking.userId.substring(0, 6)}`}</p>
                       <p className="text-[10px] font-medium text-slate-400 mt-0.5">{booking.userEmail}</p>
                       <p className="text-xs font-medium text-slate-400 mt-0.5">
                         {stations?.find(s => s.id === booking.stationId)?.name || "Station"}

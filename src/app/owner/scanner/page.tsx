@@ -283,7 +283,7 @@ export default function ScannerPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Consumer Identity</p>
-                            <p className="font-bold text-slate-900 truncate">{scannedResult.userName || "Driver"}</p>
+                            <p className="font-bold text-slate-900 truncate">{scannedResult.userName || `User ${scannedResult.userId.substring(0, 6)}`}</p>
                             <p className="text-[10px] text-slate-500 truncate">{scannedResult.userEmail}</p>
                           </div>
                         </div>
@@ -368,10 +368,10 @@ export default function ScannerPage() {
                     <Camera className="h-24 w-24 text-emerald-600/20 relative z-10" />
                   </div>
                   <h3 className="text-2xl font-bold font-headline mb-3 text-slate-900">Awaiting Pass</h3>
-                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4 max-w-sm">Initialize the optical scanner to verify customer access passes and automatically assign available hardware units.</p>
+                  <p className="text-center text-slate-500 mb-10 font-medium leading-relaxed px-4 max-sm">Initialize the optical scanner to verify customer access passes and automatically assign available hardware units.</p>
                   <Button 
                     size="lg" 
-                    className="rounded-2xl px-14 h-16 text-xs font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20 text-white transition-all hover:scale-105" 
+                    className="rounded-2xl px-14 h-16 text-xs font-black uppercase tracking-[0.2em] shadow-2xl bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white transition-all hover:scale-105" 
                     onClick={() => setIsScanning(true)}
                   >
                     <Scan className="mr-3 h-5 w-5" /> Start Optical Scanner

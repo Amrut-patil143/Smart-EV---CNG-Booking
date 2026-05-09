@@ -49,7 +49,8 @@ export default function OwnerBookingsPage() {
     const matchesSearch = 
       (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
       (b.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase());
+      (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (b.userId || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
@@ -150,10 +151,10 @@ export default function OwnerBookingsPage() {
                     <TableCell className="py-6">
                       <div className="flex items-center gap-3">
                         <div className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center font-black text-slate-400 text-xs shadow-inner">
-                          {(booking.userName || 'D').charAt(0).toUpperCase()}
+                          {(booking.userName || booking.userId || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-bold text-slate-700 text-sm">{booking.userName || 'Driver'}</span>
+                          <span className="font-bold text-slate-700 text-sm">{booking.userName || `User ${booking.userId.substring(0, 6)}`}</span>
                           <span className="text-[10px] text-slate-400 font-medium">{booking.userEmail}</span>
                         </div>
                       </div>
