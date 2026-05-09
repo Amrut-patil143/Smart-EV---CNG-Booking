@@ -23,7 +23,7 @@ import {
   UserPlus,
   Camera
 } from 'lucide-react'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useToast } from '@/hooks/use-toast'
 import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
@@ -58,7 +58,7 @@ export default function ScannerPage() {
     }
   };
 
-  const handleValidate = async (idToSearch: string) => {
+  const handleValidate = useCallback(async (idToSearch: string) => {
     if (!db || !idToSearch || !user || !ownerRole) return;
     setIsValidating(true);
     try {
@@ -87,7 +87,6 @@ export default function ScannerPage() {
             description: `This booking is already ${data.status.toLowerCase()}.`
           });
         } else {
-          // Perform full audit: Fetch User and Station details
           const [userDoc, stationDoc] = await Promise.all([
             getDoc(doc(db, 'users', data.userId)),
             getDoc(doc(db, 'stations', data.stationId))
@@ -114,63 +113,63 @@ export default function ScannerPage() {
     } finally {
       setIsValidating(false);
     }
-  };
+  }, [db, user, ownerRole, toast]);
 
   useEffect(() => {
+    let html5QrCode: Html5Qrcode | null = null;
+
     if (isScanning) {
       const startScanner = async () => {
+        // Delay to ensure the reader div is in the DOM
+        await new Promise(resolve => setTimeout(resolve, 300));
+        
+        const readerElement = document.getElementById("reader");
+        if (!readerElement) return;
+
         try {
-          const scanner = new Html5Qrcode("reader");
-          scannerRef.current = scanner;
-          
-          await scanner.start(
+          html5QrCode = new Html5Qrcode("reader");
+          scannerRef.current = html5QrCode;
+
+          await html5QrCode.start(
             { facingMode: "environment" },
             {
-              fps: 10,
-              qrbox: { width: 250, height: 250 },
+              fps: 15,
+              qrbox: (viewfinderWidth, viewHeight) => {
+                const minDimension = Math.min(viewfinderWidth, viewHeight);
+                const qrboxSize = Math.floor(minDimension * 0.7);
+                return {
+                  width: qrboxSize,
+                  height: qrboxSize,
+                };
+              }
             },
             (decodedText) => {
-              // Successfully scanned
               handleValidate(decodedText);
-              stopScanner();
             },
-            () => {
-              // Frame scan failed, just ignore
-            }
+            () => {}
           );
           setHasCameraPermission(true);
-        } catch (error) {
-          console.error("Scanner Error:", error);
+        } catch (err) {
+          console.error("Unable to start scanning.", err);
           setHasCameraPermission(false);
           setIsScanning(false);
           toast({
-            variant: 'destructive',
-            title: 'Scanner Error',
-            description: 'Failed to access camera. Please ensure permissions are granted.',
+            variant: "destructive",
+            title: "Scanner Access Error",
+            description: "Camera access is required for the optical scanner. Please check your system settings."
           });
         }
       };
 
       startScanner();
-    } else {
-      stopScanner();
     }
 
     return () => {
-      stopScanner();
-    };
-  }, [isScanning]);
-
-  const stopScanner = async () => {
-    if (scannerRef.current && scannerRef.current.isScanning) {
-      try {
-        await scannerRef.current.stop();
-        scannerRef.current = null;
-      } catch (e) {
-        console.error("Error stopping scanner", e);
+      if (html5QrCode) {
+        html5QrCode.stop().catch(err => console.error("Error stopping scanner", err));
       }
-    }
-  };
+    };
+  }, [isScanning, handleValidate, toast]);
 
   const handleCheckIn = async () => {
     if (!db || !scannedResult) return;
