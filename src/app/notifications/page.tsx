@@ -55,6 +55,16 @@ export default function NotificationsPage() {
     }
   };
 
+  const formatSafeTime = (dateVal: any) => {
+    if (!dateVal) return '...';
+    try {
+      const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
+      return isNaN(d.getTime()) ? '...' : d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    } catch (e) {
+      return '...';
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       <UserSidebar />
@@ -112,7 +122,7 @@ export default function NotificationsPage() {
                       <div className="flex justify-between items-start mb-1">
                         <h3 className="font-bold text-lg text-slate-900 tracking-tight">{n.title}</h3>
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
-                          {mounted ? new Date(n.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}
+                          {mounted ? formatSafeTime(n.createdAt) : '...'}
                         </span>
                       </div>
                       <p className="text-slate-500 font-medium text-sm leading-relaxed">{n.message}</p>

@@ -48,6 +48,16 @@ export default function ScannerPage() {
   }, [db, user]);
   const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
 
+  const formatSafeDate = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
+    try {
+      const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
+      return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+      return 'N/A';
+    }
+  };
+
   const handleValidate = async (idToSearch: string) => {
     if (!db || !idToSearch || !user || !ownerRole) return;
     setIsValidating(true);
@@ -341,7 +351,7 @@ export default function ScannerPage() {
                           </div>
                           <div>
                             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Network Joined</p>
-                            <p className="font-bold text-slate-900">{scannedResult.userJoined ? new Date(scannedResult.userJoined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}</p>
+                            <p className="font-bold text-slate-900">{formatSafeDate(scannedResult.userJoined)}</p>
                           </div>
                         </div>
 
@@ -390,7 +400,7 @@ export default function ScannerPage() {
                           </div>
                           <div>
                             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-0.5">Scheduled Date</p>
-                            <p className="font-bold text-slate-900">{new Date(scannedResult.dateTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
+                            <p className="font-bold text-slate-900">{formatSafeDate(scannedResult.dateTime)}</p>
                           </div>
                         </div>
 

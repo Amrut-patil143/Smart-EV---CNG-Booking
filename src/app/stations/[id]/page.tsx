@@ -117,6 +117,7 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
         qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${uniqueId}`,
         status: 'Upcoming',
         isPrepaid: false,
+        amountDue: station.pricePerUnit * 12, // Standard reservation estimate
         dateTime: date.toISOString(),
         type: station.type === 'BOTH' ? 'EV' : station.type,
         createdAt: serverTimestamp(),

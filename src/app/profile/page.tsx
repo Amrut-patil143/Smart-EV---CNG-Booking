@@ -152,11 +152,12 @@ export default function ProfilePage() {
     }
   };
 
-  const formatDateTime = (dateStr: string) => {
+  const formatSafeDate = (dateVal: any) => {
+    if (!dateVal) return 'N/A';
     try {
-      const date = new Date(dateStr);
-      if (isNaN(date.getTime())) return 'Invalid Date';
-      return `${date.toLocaleDateString()} | ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+      const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
+      if (isNaN(d.getTime())) return 'N/A';
+      return `${d.toLocaleDateString()} | ${d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
     } catch (e) {
       return 'N/A';
     }
@@ -350,9 +351,9 @@ export default function ProfilePage() {
                       <div key={booking.id} className="p-6 rounded-2xl bg-white border border-slate-100 shadow-sm hover:border-primary/20 transition-all">
                         <div className="flex justify-between items-start mb-4">
                            <div>
-                              <p className="font-black text-slate-900">{profileData.firstName || 'Driver'}</p>
+                              <p className="font-black text-slate-900">{booking.userName || profileData.firstName || 'Driver'}</p>
                               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                                {formatDateTime(booking.dateTime)}
+                                {formatSafeDate(booking.dateTime)}
                               </p>
                            </div>
                            <Badge className={cn(
