@@ -18,6 +18,8 @@ import { FirestorePermissionError } from '@/firebase/errors'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
+const ALL_SLOTS = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];
+
 export default function StationDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -49,17 +51,20 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
     setMounted(true);
   }, []);
 
-  const allSlots = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM"];
-
   const availableSlots = useMemo(() => {
-    if (!date) return allSlots;
+    if (!date) return ALL_SLOTS;
     
     const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
+    // Compare dates ignoring time
+    const selectedDate = new Date(date);
+    selectedDate.setHours(0,0,0,0);
+    const today = new Date();
+    today.setHours(0,0,0,0);
 
-    if (!isToday) return allSlots;
+    if (selectedDate > today) return ALL_SLOTS;
+    if (selectedDate < today) return []; // Should not happen with disabled dates
 
-    return allSlots.filter(slotTimeStr => {
+    return ALL_SLOTS.filter(slotTimeStr => {
       const [time, period] = slotTimeStr.split(' ');
       let [hours, minutes] = time.split(':').map(Number);
       
@@ -69,10 +74,12 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
       const slotDateTime = new Date(date);
       slotDateTime.setHours(hours, minutes, 0, 0);
 
-      return slotDateTime > now;
+      // Buffer of 5 minutes for booking overhead
+      return slotDateTime.getTime() > (now.getTime() + 300000);
     });
-  }, [date, allSlots]);
+  }, [date]);
 
+  // Auto-reset slot if date changes and current selection is no longer valid
   useEffect(() => {
     if (slot && !availableSlots.includes(slot)) {
       setSlot("");
@@ -126,7 +133,7 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
         status: 'Upcoming',
         isPrepaid: false,
         amountDue: station.pricePerUnit * 12,
-        dateTime: finalBookingDateTime.toISOString(), // Corrected time inclusion
+        dateTime: finalBookingDateTime.toISOString(), 
         type: station.type === 'BOTH' ? 'EV' : station.type,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -293,7 +300,9 @@ export default function StationDetailsPage({ params }: { params: Promise<{ id: s
                       ))
                     ) : (
                       <div className="col-span-full p-4 bg-slate-50 rounded-xl text-center">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">No slots today</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                          {date ? "No future slots today" : "Choose a date first"}
+                        </p>
                       </div>
                     )}
                   </div>
