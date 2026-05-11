@@ -8,7 +8,7 @@ import {
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
-  DropdownMenuTrigger,
+  DropdownMenuTrigger, 
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
 import { 
@@ -20,13 +20,15 @@ import {
   SheetDescription 
 } from '@/components/ui/sheet'
 import { useState, useEffect } from 'react'
-import { useAuth, useUser } from '@/firebase'
+import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase'
 import { signOut } from 'firebase/auth'
 import { useRouter, usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { collection, query, where } from 'firebase/firestore'
 
 export function Navbar() {
   const auth = useAuth()
+  const db = useFirestore()
   const { user, isUserLoading } = useUser()
   const router = useRouter()
   const pathname = usePathname()
@@ -35,6 +37,17 @@ export function Navbar() {
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  const unreadNotificationsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, 'users', user.uid, 'notifications'),
+      where('status', '==', 'unread')
+    );
+  }, [db, user]);
+
+  const { data: unreadNotifications } = useCollection(unreadNotificationsQuery);
+  const unreadCount = unreadNotifications?.length || 0;
 
   const handleLogout = async () => {
     try {
@@ -97,6 +110,26 @@ export function Navbar() {
                     <div className="h-px bg-slate-100 my-4 mx-2" />
                     <Button 
                       variant="ghost" 
+                      className={cn(
+                        "justify-start h-14 rounded-xl font-bold text-sm",
+                        pathname === '/notifications' ? "bg-emerald-50 text-emerald-600" : "text-slate-600"
+                      )}
+                      asChild
+                    >
+                      <Link href="/notifications" className="relative flex items-center justify-between w-full">
+                        <div className="flex items-center">
+                          <Bell className="mr-3 h-5 w-5" />
+                          Alert Center
+                        </div>
+                        {unreadCount > 0 && (
+                          <span className="bg-red-500 text-white text-[10px] font-black h-5 w-5 flex items-center justify-center rounded-full">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </Link>
+                    </Button>
+                    <Button 
+                      variant="ghost" 
                       className="justify-start h-14 rounded-xl font-bold text-sm text-destructive hover:bg-destructive/5"
                       onClick={handleLogout}
                     >
@@ -135,8 +168,15 @@ export function Navbar() {
         <div className="flex items-center gap-2 md:gap-3">
           {user ? (
             <>
-              <Button variant="ghost" size="icon" className="text-slate-400 hover:text-primary h-10 w-10 rounded-xl hidden sm:flex">
-                <Bell className="h-5 w-5" />
+              <Button asChild variant="ghost" size="icon" className="text-slate-400 hover:text-primary h-10 w-10 rounded-xl hidden sm:flex relative">
+                <Link href="/notifications">
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[8px] font-black h-4 w-4 flex items-center justify-center rounded-full border-2 border-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -161,6 +201,11 @@ export function Navbar() {
                   <DropdownMenuItem asChild className="rounded-lg py-2.5 font-bold text-xs cursor-pointer">
                     <Link href="/bookings" className="flex items-center">
                       <Ticket className="mr-2 h-4 w-4 text-slate-400" /> Reserves Ledger
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="rounded-lg py-2.5 font-bold text-xs cursor-pointer sm:hidden">
+                    <Link href="/notifications" className="flex items-center">
+                      <Bell className="mr-2 h-4 w-4 text-slate-400" /> Notifications
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
