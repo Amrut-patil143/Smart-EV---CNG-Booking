@@ -50,7 +50,6 @@ export function OwnerSidebar() {
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, href: '/owner/dashboard' },
     { name: 'My Stations', icon: MapPin, href: '/owner/stations' },
-    { name: 'Slots', icon: Clock, href: '/owner/slots' },
     { name: 'Bookings', icon: Ticket, href: '/owner/bookings' },
     { name: 'QR Scanner', icon: Scan, href: '/owner/scanner' },
     { name: 'Earnings', icon: DollarSign, href: '/owner/earnings' },
@@ -129,7 +128,7 @@ export function OwnerSidebar() {
           <span>Host Terminal</span>
         </Link>
 
-        <Link href="/profile">
+        <Link href="/profile" suppressHydrationWarning>
           <Avatar className="h-9 w-9 border border-slate-200 shadow-sm">
             <AvatarImage src={user?.photoURL || ""} />
             <AvatarFallback className="bg-primary text-white font-bold text-xs">
