@@ -13,7 +13,14 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table'
-import { Search, Filter, MoreVertical, Loader2, AlertCircle, User as UserIcon } from 'lucide-react'
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select'
+import { Search, Filter, MoreVertical, Loader2, AlertCircle, Building2 } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import { useFirestore, useCollection, useMemoFirebase, useUser, useDoc } from '@/firebase'
 import { collection, query, where, doc } from 'firebase/firestore'
@@ -22,6 +29,7 @@ import { cn } from '@/lib/utils'
 export default function OwnerBookingsPage() {
   const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState('All');
+  const [selectedStationId, setSelectedStationId] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [now, setNow] = useState(new Date());
   const db = useFirestore();
@@ -39,6 +47,13 @@ export default function OwnerBookingsPage() {
     return doc(db, 'user_roles_station_owners', user.uid);
   }, [db, user]);
   const { data: ownerRole, isLoading: isRoleCheckLoading } = useDoc(ownerRoleRef);
+
+  // Fetch Owner's Stations for the filter dropdown
+  const stationsQuery = useMemoFirebase(() => {
+    if (!db || !user || !ownerRole) return null;
+    return query(collection(db, 'stations'), where('ownerId', '==', user.uid));
+  }, [db, user, ownerRole]);
+  const { data: stations } = useCollection(stationsQuery);
 
   const bookingsQuery = useMemoFirebase(() => {
     if (!db || !user || !ownerRole) return null;
@@ -61,18 +76,19 @@ export default function OwnerBookingsPage() {
       };
     }).filter(b => {
       const matchesStatus = filter === 'All' || b.effectiveStatus === filter;
+      const matchesStation = selectedStationId === 'all' || b.stationId === selectedStationId;
       const matchesSearch = 
         (b.uniqueBookingId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
         (b.displayIdentity || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (b.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (b.userId || '').toLowerCase().includes(searchTerm.toLowerCase());
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesStation && matchesSearch;
     }).sort((a, b) => {
       const dateA = a.createdAt?.seconds || 0;
       const dateB = b.createdAt?.seconds || 0;
       return dateB - dateA;
     });
-  }, [allBookings, filter, searchTerm, now]);
+  }, [allBookings, filter, selectedStationId, searchTerm, now]);
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -123,19 +139,29 @@ export default function OwnerBookingsPage() {
           <h1 className="text-4xl font-bold font-headline text-slate-900 tracking-tight">Network Bookings</h1>
           <p className="text-slate-500 mt-2 text-lg">Real-time oversight of customer reservations.</p>
         </div>
-        <div className="flex gap-3">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+          <div className="flex gap-2">
+            <Select value={selectedStationId} onValueChange={setSelectedStationId}>
+              <SelectTrigger className="h-14 w-full sm:w-[200px] rounded-2xl border-none bg-white shadow-sm font-bold text-xs uppercase tracking-widest px-6">
+                <SelectValue placeholder="All Stations" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                <SelectItem value="all" className="font-bold text-xs py-3">Network (Global)</SelectItem>
+                {stations?.map(s => (
+                  <SelectItem key={s.id} value={s.id} className="font-bold text-xs py-3">{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <Input 
-              placeholder="Search by ID, Name or Email..." 
-              className="pl-12 h-14 w-[350px] rounded-2xl border-none bg-white shadow-sm font-medium" 
+              placeholder="Search ID, Name..." 
+              className="pl-12 h-14 w-full md:w-[280px] rounded-2xl border-none bg-white shadow-sm font-medium" 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <Button variant="outline" className="rounded-2xl h-14 px-6 font-bold border-slate-200 bg-white">
-            <Filter className="mr-2 h-5 w-5" /> Filter
-          </Button>
         </div>
       </div>
 
@@ -174,7 +200,7 @@ export default function OwnerBookingsPage() {
                 <TableRow className="hover:bg-transparent border-none">
                   <TableHead className="px-10 py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Identity</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">User Profile</TableHead>
-                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Driver Identity</TableHead>
+                  <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Station Node</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Schedule</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Service Type</TableHead>
                   <TableHead className="py-6 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</TableHead>
@@ -197,13 +223,16 @@ export default function OwnerBookingsPage() {
                         </div>
                         <div className="flex flex-col">
                           <span className="font-bold text-slate-700 text-sm">{booking.displayIdentity}</span>
+                          <span className="text-[9px] text-slate-400 truncate max-w-[120px]">{booking.userEmail}</span>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-slate-400 font-medium">{booking.userEmail}</span>
-                        <span className="text-[9px] text-slate-300 font-mono">UID: {booking.userId.substring(0, 10)}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Building2 className="h-3 w-3 text-slate-300" />
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-tighter">
+                          {stations?.find(s => s.id === booking.stationId)?.name || 'Unknown Node'}
+                        </span>
                       </div>
                     </TableCell>
                     <TableCell className="py-6">
