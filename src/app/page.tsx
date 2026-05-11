@@ -227,8 +227,8 @@ export default function UserDashboard() {
                       <Button asChild className="flex-1 bg-emerald-500 hover:bg-emerald-600 rounded-xl font-bold h-11 md:h-12 shadow-lg shadow-emerald-500/20 text-xs md:text-sm">
                         <Link href={`/stations/${station.id}`}>Book Now</Link>
                       </Button>
-                      <Button variant="outline" className="flex-1 rounded-xl font-bold border-slate-200 h-11 md:h-12 text-xs md:text-sm">
-                        Details
+                      <Button asChild variant="outline" className="flex-1 rounded-xl font-bold border-slate-200 h-11 md:h-12 text-xs md:text-sm">
+                        <Link href={`/stations/${station.id}`}>Details</Link>
                       </Button>
                     </div>
                   </CardContent>
